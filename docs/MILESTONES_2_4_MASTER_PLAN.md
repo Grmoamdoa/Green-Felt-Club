@@ -175,13 +175,13 @@ Each gate also runs build, lint, TypeScript, no-raster/concept-reference checks,
 
 | Stage | Status | Evidence | Exact next step |
 | --- | --- | --- | --- |
-| Decision-complete plan | Complete | This document incorporates every locked product decision and freezes implementation contracts. | Implement and privately deploy the compatibility probe. |
+| Decision-complete plan | Complete | This document incorporates every locked product decision and freezes implementation contracts. | Implement Milestone 2 integration coverage against the private deployed architecture. |
 | Compatibility gate | Complete | Private Sites version 1 deployed owner-only from `f25866a`. Authenticated probe proved migration-backed session start, 256-bit Secure/HttpOnly/SameSite cookie restoration, secret presence without disclosure, D1 batch CAS (200 then stale 409), ETag `"v1"`/304 polling, and structured Worker logs. The deployed probe URL uses the actual runtime origin; deployed source contains the runtime-origin QR hook. Access remains custom with one user and no groups; `public` is available but unchanged. | Begin Milestone 2 integration implementation and retain private access. Do not request or run the public smoke test before Milestone 4. |
-| Milestone 2 | Blocked by compatibility gate | Not started. | Begin only after D1, cookie, and private deployment tests pass. |
+| Milestone 2 | Released; next implementation stage | Compatibility gate passed with private D1, cookie, polling, secret, logging, QR/runtime, and deployment evidence. | Implement the Milestone 2 integration suite and server-authoritative table/session workflow. |
 | Milestone 3 | Pending | Not started. | Begin after Milestone 2 gate is green. |
 | Public anonymous smoke approval | Pending | Explicit approval is required immediately before Milestone 4. | Ask after Milestone 3, never earlier as implied authorization. |
 | Milestone 4 | Blocked by approval and smoke test | Not started. | Run the approved data-free test; proceed only if anonymous access is compatible. |
 
 ## Handoff boundary
 
-The compatibility probe implementation now exists locally only. It adds the isolated migration and route needed for the gate, but no Sites resource, saved version, deployment, access-policy change, commit, or push has occurred. The next owner may begin the private deployment workflow only after the master task explicitly authorizes the required commit/push.
+The compatibility probe is deployed owner-only as private Sites version 1. Its migration, session cookie restoration, D1 batch CAS, secret-presence proof, structured logs, ETag/304 polling, runtime-origin QR compatibility, and private deployment/version workflow passed. Access remains custom with one allowed user and no groups; public capability was inspected but not enabled. The next owner begins Milestone 2 implementation and keeps the public-smoke approval boundary intact.
