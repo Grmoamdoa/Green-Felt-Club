@@ -21,11 +21,11 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 7 from commit `e570dc12be930703dc54189f8881809ac4707ca6` includes the Safari restoration, restored share-link/QR, and non-blocking notice fixes. Safari confirmed clipboard feedback clears automatically while Start Game remains unobstructed. Access remains custom owner-only with one allowed user and no groups. The remaining M6 work is the access decision and owner physical portrait-phone/game-night acceptance.
+Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 7 from commit `e570dc12be930703dc54189f8881809ac4707ca6` includes the Safari restoration, restored share-link/QR, and non-blocking notice fixes. Safari confirmed clipboard feedback clears automatically while Start Game remains unobstructed. Sites access is public at revision 4. A fresh signed-out check reached the homepage directly with HTTP 200 and received the expected 404 `TABLE_NOT_FOUND` for an unknown lookup, so testers do not need a ChatGPT account. The remaining M6 work is owner physical portrait-phone/game-night acceptance.
 
 ## Next actions
 
-1. Decide whether other players should be allowed through a public Sites access policy; currently only the owner account can open shared links.
+1. Share the deployed join link with testers; public access is enabled and does not require ChatGPT sign-in.
 2. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
 ## Resolved product decisions
@@ -77,3 +77,4 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 
 - 2026-07-28: Deployed the restoration fix as private Sites version 6 from `c4daa09f23c6c206258754171ef14e0936da6fe0`. Cleared the Safari console, reloaded the same stored host session, waited through restoration, and confirmed the canonical between-hand screen remained interactive with Start Hand available and no new console errors.
 - 2026-07-28: Fixed restored/recovered join-link reconstruction, clipboard error reporting, and blocking notices. Copy confirmations now auto-dismiss after three seconds, can be dismissed manually, and render above gameplay controls. Access remains owner-only pending an explicit owner decision.
 - 2026-07-28: Deployed the share/notice fix in private Sites version 7. Safari confirmed the restored QR and Copy Join Link control, correct clipboard success feedback, and automatic removal after three seconds without covering Start Game.
+- 2026-07-28: Enabled ongoing public testing at Sites access revision 4. After propagation, a fresh signed-out request reached the homepage with HTTP 200 and an unknown table lookup returned the expected 404 without a ChatGPT sign-in gate. Signed-in Safari remained healthy on the restored host lobby.

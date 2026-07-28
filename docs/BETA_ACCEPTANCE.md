@@ -12,10 +12,10 @@ Last updated: 2026-07-28
 
 ## Owner-run final acceptance
 
-Private Sites version 7 is deployed at https://green-felt-club-compatibility.jetbooster91.chatgpt.site with custom owner-only access. It includes the Safari host-session restoration and share/notice fixes; the restored QR/copy control and automatic feedback dismissal passed Safari review. The automated regression and focused hotfix gates are green.
+Sites version 7 is deployed publicly at https://green-felt-club-compatibility.jetbooster91.chatgpt.site. Signed-out access is verified, so testers do not need ChatGPT accounts. It includes the Safari host-session restoration and share/notice fixes; the restored QR/copy control and automatic feedback dismissal passed Safari review. The automated regression and focused hotfix gates are green.
 
-Use six portrait phones across the intended Safari/Chrome mix on the private deployment. Complete one normal game-night session of at least 50 hands, including one side pot, split pot, all-in physical runout, refresh during a turn, background/wake, pause/resume, undo, correction preview, top-up approval, sit-out/return, cancelled hand, host recovery, and final summary.
+Use six portrait phones across the intended Safari/Chrome mix on the public deployment. Complete one normal game-night session of at least 50 hands, including one side pot, split pot, all-in physical runout, refresh during a turn, background/wake, pause/resume, undo, correction preview, top-up approval, sit-out/return, cancelled hand, host recovery, and final summary.
 
 Record any disputed amount, stale screen, hidden control, safe-area/keyboard obstruction, recovery problem, or client version mismatch. Any unexplained counter discrepancy, authority failure, divergence, or critical accessibility issue blocks approval.
 
-After the session, review Sites request/error logs for the table. Expected evidence is normal `gfc-command` activity with no `invariant_paused` error and runtime volume acceptable for the workspace. Keep access custom owner-only until the owner explicitly approves a separate access change. The owner’s successful device/game-night review is the remaining Milestone 6 gate.
+After the session, review Sites request/error logs for the table. Expected evidence is normal `gfc-command` activity with no `invariant_paused` error and runtime volume acceptable for the workspace. Public access is already enabled for testing. The owner’s successful device/game-night review is the remaining Milestone 6 gate.

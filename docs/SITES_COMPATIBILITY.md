@@ -31,12 +31,12 @@ Last updated: 2026-07-28
 ## Deployed-only assumptions still unproven
 
 - Practical physical-phone request volume and full game-night interaction remain owner-tested gates. Fresh local D1 has completed the six-client/50-hand workload.
-- Public sharing remains disabled after the approved data-free smoke; no further public access is authorized.
+- Public sharing is enabled at access revision 4 for ongoing testing. After propagation, signed-out access reached the app directly without ChatGPT sign-in.
 - Polling remains the baseline; conditional `304`, bounded jitter/backoff, focus/wake recovery, and six-client convergence are proven locally.
 
 ## Deployment status
 
-Every Sites deployment URL is a production deployment. Private Sites version 7 was saved from `e570dc12be930703dc54189f8881809ac4707ca6` and deployed owner-only after build, 35 focused tests, lint, and TypeScript passed. Safari confirmed restored join-link/QR availability and non-blocking auto-dismiss clipboard feedback. The project remains custom access revision 3 with one allowed user and no groups. The project has its logical `DB` binding and secret runtime binding; secret values are never returned or logged.
+Every Sites deployment URL is a production deployment. Sites version 7 was saved from `e570dc12be930703dc54189f8881809ac4707ca6` and deployed after build, 35 focused tests, lint, and TypeScript passed. Safari confirmed restored join-link/QR availability and non-blocking auto-dismiss clipboard feedback. The project is public at access revision 4; signed-out `GET /` returned 200 and an unknown table lookup returned the expected 404 without a ChatGPT sign-in gate. The project has its logical `DB` binding and secret runtime binding; secret values are never returned or logged.
 
 ## Milestone 2 local evidence
 
@@ -50,7 +50,7 @@ Every Sites deployment URL is a production deployment. Private Sites version 7 w
 
 ## Milestones 4–6 status
 
-- Milestones 4 and 5 and the Milestone 6 automated gate are deployed privately in Sites version 5. The six-client fixture completed 50 consecutive convergent hands without counter drift and proved conditional `304` polling. Physical phone/game-night testing remains the owner’s final gate. Do not change access.
+- Milestones 4 and 5 and the Milestone 6 automated gate are deployed in the current Sites release. The six-client fixture completed 50 consecutive convergent hands without counter drift and proved conditional `304` polling. Public testing is enabled; physical phone/game-night testing remains the owner’s final gate.
 
 ## Exact private deployment gate
 

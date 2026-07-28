@@ -54,7 +54,7 @@ Last updated: 2026-07-28
 
 ## Next work
 
-1. Decide whether to change Sites access from owner-only to public so other players can use join links without an account allowlist.
+1. Use the public deployment for multi-device testing; signed-out access is verified and testers do not need ChatGPT accounts.
 2. The owner performs the real-device/game-night checklist in `docs/BETA_ACCEPTANCE.md` and gives final acceptance.
 
 ## Share-link and notice fix
@@ -62,8 +62,8 @@ Last updated: 2026-07-28
 - Restored and recovered host sessions now rebuild the absolute `/join/CODE` URL, restoring both the QR code and clipboard action.
 - The button is labeled `Copy join link`, is disabled until a URL exists, and reports clipboard failure instead of claiming success.
 - Copy confirmations dismiss automatically after three seconds, include an accessible manual dismiss button, and appear at the top of the viewport so they do not cover Start Game.
-- The deployment remains owner-only; this fix does not authorize or perform an access-policy change.
-- The fix is deployed in private Sites version 7 from commit `e570dc12be930703dc54189f8881809ac4707ca6`. Safari confirmed the restored QR and Copy Join Link control, successful clipboard feedback, manual dismissal, automatic dismissal after three seconds, and an unobstructed Start Game button.
+- The fix is deployed in Sites version 7 from commit `e570dc12be930703dc54189f8881809ac4707ca6`. Safari confirmed the restored QR and Copy Join Link control, successful clipboard feedback, manual dismissal, automatic dismissal after three seconds, and an unobstructed Start Game button.
+- Ongoing testing access is public at revision 4. After policy propagation, signed-out `GET /` returned 200 and an unknown table lookup returned 404 `TABLE_NOT_FOUND` without a ChatGPT sign-in gate.
 
 ## Safari restoration hotfix
 
