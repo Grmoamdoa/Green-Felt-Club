@@ -16,6 +16,12 @@ Last updated: 2026-07-28
 - The static shell declares `viewport-fit=cover`, safe-area-aware dialog spacing, and compact-phone layout/focus fallbacks. Focused Node checks cover source-level responsive and accessibility invariants; these checks do not replace a real-device review.
 - `npm test` (11 passing, including a production build), `npm run lint`, `npx tsc --noEmit`, and `git diff --check` pass; these do not prove deployed behavior.
 
+## Milestone 3 local evidence
+
+- The engine remains pure and isolated under `engine/`; no API, database, network, clock, DOM, or Sites imports were added.
+- `npm test` (build plus 33 tests, 32 passing and 1 intentionally skipped M2 integration test), `npm run lint`, `npx tsc --noEmit`, and `git diff --check` pass. Node test execution deliberately uses `--experimental-strip-types` for the typed engine fixtures.
+- Milestone 3 is complete/GREEN; container-shape and return-identity corruption regressions are covered locally. No deployment, access change, or public smoke was performed.
+
 ## Deployed-only assumptions still unproven
 
 - Secure host-capability storage and server-side validation for the full product (the compatibility secret proof is complete).

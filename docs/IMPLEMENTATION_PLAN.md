@@ -24,7 +24,11 @@ Last updated: 2026-07-28
 - Added automated tests preventing documentation concept PNG references across deployable app, Worker, build, database, public, and root configuration surfaces; the preserved `docs/planning/` archive is intentionally excluded.
 - Added focused Node tests for pure seat projection and lobby-state helpers, and ignored `*.tsbuildinfo` metadata.
 
-## Milestone 2 complete; Milestone 3 ready
+## Milestone 2 complete; Milestone 3 complete / GREEN
+
+- Added the pure typed engine in `engine/` with one immutable `transition` entry point, integer-only counters, 2-8 physical seat/blind/action order, capped blinds with nominal bring-in, fold/check/call/bet/raise/all-in legality, full-raise and cumulative short-all-in reopening, street confirmation including all-in runouts, uncontested awards, derived pots/unmatched returns, complete showdown winner selection, clockwise odd-counter rotation, dealer rotation, and `INVARIANT_FAILED` rejection without repair.
+- Added 18 focused Node fixtures in `tests/engine.test.mjs`; Node deliberately runs the TypeScript engine with `--experimental-strip-types`. The fixtures cover all supported seat counts, forced-blind all-in advancement, exact capped forced posts, capped calls, full and cumulative short raises, physical confirmation/all-in runouts, one-live-player progression, check/fold legality, folded contributions, main and multiple side pots, unmatched returns, uncontested awards, complete showdown selection, sparse-seat split/odd chips, dealer rotation, invariant failure, event schema/continuity, canonical numeric/seat corruption, malformed pending selections, and seeded generated deterministic legal paths with bet/raise diversity.
+- Local evidence: `npm test` (build plus 33 tests, 32 passing and 1 intentionally skipped M2 integration test), `npm run lint`, `npx tsc --noEmit`, and `git diff --check` pass. Container-shape, nested-array, unknown-return, deterministic-return, settled-return, canonical numeric/seat, pending-winner, event/version, betting, pot, runout, and odd-chip regressions are included. Terra issued GREEN.
 
 - Added explicit migration `drizzle/0001_milestone_2.sql` for tables, players, sessions, idempotency, events, and rate limits; the compatibility probe remains solely in `drizzle/0000_eminent_frank_castle.sql`.
 - Added server-authoritative create, metadata lookup, join/lowest-seat claim, state polling/ETag, and dynamic join URL routes.
@@ -37,18 +41,15 @@ Last updated: 2026-07-28
 ## Explicitly deferred
 
 - Public deployment/access testing only. The private Sites compatibility probe is deployed and its required deployed behavior is proven.
-- Full poker gameplay, rules engine, and Milestone 5 features.
-- Server-authoritative commands and the poker rules engine.
+- Full poker gameplay UI, API wiring, and Milestone 5 features.
+- Server-authoritative gameplay commands and API wiring.
 - Deployed Sites compatibility validation, including server routes, D1, browser sessions, polling, and deployment workflow.
 - Real-device keyboard and safe-area validation.
 
 ## Next work
 
-1. Begin Milestone 3's pure rules-engine work; preserve custom owner-only access and do not run public smoke before its explicit approval boundary.
-2. Apply targeted review fixes, if any, and rerun the local gate; keep private access unchanged and do not run a public smoke test.
-4. Implement and validate the pure rules engine as Milestone 3 after Milestone 2 passes.
-5. Request explicit approval for the minimal data-free public anonymous-access smoke test before Milestone 4.
-6. Continue into Milestone 4 only after that approved smoke test proves the intended anonymous join architecture.
+1. Obtain explicit user approval immediately before the minimal data-free public anonymous-access smoke test required to begin Milestone 4.
+2. Run the approved smoke test; continue into Milestone 4 only if the intended anonymous join architecture is compatible.
 
 ## Resolved decisions
 
