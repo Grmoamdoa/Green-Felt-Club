@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { connectionStates, gameplayStates, getGameplayStateDetails, getLobbyStateDetails, projectSeat, projectTableSeats, seatSlotsByCount } from "../app/table-state.mjs";
+import { connectionStates, gameplayStates, getCanonicalMinTarget, getGameplayStateDetails, getLobbyStateDetails, projectSeat, projectTableSeats, seatSlotsByCount } from "../app/table-state.mjs";
 import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "../app/polling.ts";
 
 test("poll schedule backs off with bounded jitter and wake listeners deduplicate", () => {
@@ -71,4 +71,10 @@ test("gameplay review states keep locally actionable controls explicit", () => {
   assert.equal(getGameplayStateDetails("sittingOut", "connected").recoveryAction, "Return next hand");
   assert.equal(getGameplayStateDetails("stale", "connected").recoveryAction, "Refresh state");
   assert.equal(getGameplayStateDetails("ended", "connected").recoveryAction, "Return to start");
+});
+
+test("restored canonical tables without an active hand keep safe betting bounds", () => {
+  assert.equal(getCanonicalMinTarget(null, ["start_hand", "pause_game"], 20), 20);
+  assert.equal(getCanonicalMinTarget({ currentBet: 0, lastFullRaiseIncrement: 20 }, ["bet_to"], 20), 20);
+  assert.equal(getCanonicalMinTarget({ currentBet: 40, lastFullRaiseIncrement: 20 }, ["raise_to"], 20), 60);
 });

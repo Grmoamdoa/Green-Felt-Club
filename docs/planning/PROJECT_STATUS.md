@@ -25,7 +25,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete and deployed in
 
 ## Next actions
 
-1. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance. This is the only remaining milestone gate.
+1. Deploy and Safari-retest the validated host-session restoration hotfix without changing owner-only access.
+2. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -72,3 +73,4 @@ Milestones 2–5 and the Milestone 6 automated gate are complete and deployed in
 - 2026-07-28: Completed Milestone 5 locally: authenticated CAS/idempotent/logged host management, confirmations, correction preview/reason, requested/approved top-ups, pause/resume, latest-safe undo, roster/dealer/blind changes, cancel-to-hand-start, final summary, authority transfer, rotated recovery keys, and paused/invariant recovery. Fresh-D1 `verify:m5` is green.
 - 2026-07-28: Completed automatable Milestone 6 hardening: seven-day ended-table deletion on access, secret-safe command analytics, error-level invariant reporting, recovery UI, and a fresh-D1 six-client/50-hand convergence/conservation/conditional-poll fixture. Real-device and game-night acceptance remain owner-dependent per `docs/BETA_ACCEPTANCE.md`.
 - 2026-07-28: Re-ran the complete regression gate successfully and deployed commit `41e0078fe692300da1754a962f34d5fade91cf17` as private Sites version 5. Access remained custom owner-only with one allowed user and no groups; no recent error-level Worker events were present. Only the owner physical phone/game-night acceptance remains.
+- 2026-07-28: Diagnosed the Safari blank-screen incident as a client render crash when delayed host restoration returned a valid `playing` snapshot with no active hand. Added a null-safe canonical betting-bound calculation and focused regression; build, 34 focused tests, lint, TypeScript, Milestone 4, and Milestone 5 gates pass. Private hotfix deployment and Safari retest are next.

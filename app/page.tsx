@@ -3,7 +3,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
-import { connectionStates, gameplayStates, getGameplayStateDetails, getLobbyStateDetails, lobbyStates, projectTableSeats } from "./table-state.mjs";
+import { connectionStates, gameplayStates, getCanonicalMinTarget, getGameplayStateDetails, getLobbyStateDetails, lobbyStates, projectTableSeats } from "./table-state.mjs";
 
 type Screen = "start" | "create" | "hostLobby" | "playerLobby" | "gameplay";
 type Role = "host" | "player";
@@ -423,7 +423,7 @@ function CanonicalGameplay({ snapshot, onCommand, onBack, notice, setNotice }: {
   const [smallBlind, setSmallBlind] = useState(String(snapshot.settings.smallBlind)); const [bigBlind, setBigBlind] = useState(String(snapshot.settings.bigBlind));
   const [dealerSeat, setDealerSeat] = useState(String(snapshot.hand?.dealerSeat ?? manageable.find((player) => player.status === "active")?.seat ?? ""));
   const managedTopUp = managedPlayerId ? snapshot.management?.topUpRequests?.[managedPlayerId] : undefined;
-  const hand = snapshot.hand; const viewer = hand?.players.find((player) => player.id === snapshot.viewer.playerId); const actingPlayer = hand?.players.find((player) => player.seat === hand.actionSeat); const legal = new Set(snapshot.legalActions ?? []); const potTotal = hand?.pots.reduce((total, pot) => total + pot.amount, 0) ?? 0; const owed = viewer && hand ? Math.max(0, hand.currentBet - viewer.streetCommitment) : 0; const actingOwed = actingPlayer && hand ? Math.max(0, hand.currentBet - actingPlayer.streetCommitment) : 0; const maxTarget = viewer ? viewer.streetCommitment + viewer.stack : 0; const minTarget = legal.has("raise_to") ? hand!.currentBet + hand!.lastFullRaiseIncrement : hand?.currentBet === 0 ? snapshot.settings.bigBlind : hand!.currentBet + hand!.lastFullRaiseIncrement;
+  const hand = snapshot.hand; const viewer = hand?.players.find((player) => player.id === snapshot.viewer.playerId); const actingPlayer = hand?.players.find((player) => player.seat === hand.actionSeat); const legalActions = snapshot.legalActions ?? []; const legal = new Set(legalActions); const potTotal = hand?.pots.reduce((total, pot) => total + pot.amount, 0) ?? 0; const owed = viewer && hand ? Math.max(0, hand.currentBet - viewer.streetCommitment) : 0; const actingOwed = actingPlayer && hand ? Math.max(0, hand.currentBet - actingPlayer.streetCommitment) : 0; const maxTarget = viewer ? viewer.streetCommitment + viewer.stack : 0; const minTarget = getCanonicalMinTarget(hand, legalActions, snapshot.settings.bigBlind);
   const run = (type: string, args: Record<string, unknown> = {}) => void onCommand(type, args).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "That action is no longer current."));
   const confirmRun = (type: string, label: string, args: Record<string, unknown> = {}) => { if (window.confirm(label)) run(type, { ...args, confirmed: true }); };
   const toggleWinner = (potId: string, playerId: string) => setWinnerSelections((current) => ({ ...current, [potId]: current[potId]?.includes(playerId) ? current[potId].filter((id) => id !== playerId) : [...(current[potId] ?? []), playerId] }));

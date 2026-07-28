@@ -185,3 +185,13 @@ export function getGameplayStateDetails(state, connection) {
     recoveryAction: state === "sittingOut" ? "Return next hand" : state === "stale" ? "Refresh state" : undefined,
   };
 }
+
+/**
+ * Returns the minimum legal bet/raise target without assuming that a restored
+ * canonical table already has an active hand.
+ */
+export function getCanonicalMinTarget(hand, legalActions, bigBlind) {
+  if (!hand) return bigBlind;
+  if (legalActions.includes("raise_to")) return hand.currentBet + hand.lastFullRaiseIncrement;
+  return hand.currentBet === 0 ? bigBlind : hand.currentBet + hand.lastFullRaiseIncrement;
+}

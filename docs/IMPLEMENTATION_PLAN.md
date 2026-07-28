@@ -54,7 +54,14 @@ Last updated: 2026-07-28
 
 ## Next work
 
-1. The owner performs the real-device/game-night checklist in `docs/BETA_ACCEPTANCE.md` and gives final acceptance. This is the only remaining milestone gate.
+1. Deploy the validated Safari session-restoration hotfix as a new owner-only Sites version and retest the existing restored host session.
+2. The owner performs the real-device/game-night checklist in `docs/BETA_ACCEPTANCE.md` and gives final acceptance.
+
+## Safari restoration hotfix
+
+- Production Safari diagnostics found a deterministic client render crash after delayed host-session restoration: a `playing` table with no active hand dereferenced `hand.currentBet` while calculating betting bounds.
+- The betting-bound calculation now explicitly supports the valid between-hand `hand: null` state and defaults its disabled amount control to the configured big blind.
+- A focused regression covers restored canonical tables without an active hand. Build, 34 focused tests, lint, TypeScript, the seven-fixture Milestone 4 matrix, and the three-fixture Milestone 5 matrix pass locally.
 
 ## Milestone 5–6 release complete
 
