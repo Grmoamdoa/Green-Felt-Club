@@ -21,13 +21,12 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. The Safari restoration hotfix is deployed in private Sites version 6 from commit `c4daa09f23c6c206258754171ef14e0936da6fe0`; the same restored host session remained rendered after reload with no new console errors. Access remains custom owner-only with one allowed user and no groups. The remaining M6 work is the owner’s physical portrait-phone/game-night acceptance.
+Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 7 from commit `e570dc12be930703dc54189f8881809ac4707ca6` includes the Safari restoration, restored share-link/QR, and non-blocking notice fixes. Safari confirmed clipboard feedback clears automatically while Start Game remains unobstructed. Access remains custom owner-only with one allowed user and no groups. The remaining M6 work is the access decision and owner physical portrait-phone/game-night acceptance.
 
 ## Next actions
 
-1. Deploy and Safari-retest the restored join-link and dismissible-notice fix without changing owner-only access.
-2. Decide whether other players should be allowed through a public Sites access policy; currently only the owner account can open shared links.
-3. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
+1. Decide whether other players should be allowed through a public Sites access policy; currently only the owner account can open shared links.
+2. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -77,3 +76,4 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The Safari res
 - 2026-07-28: Diagnosed the Safari blank-screen incident as a client render crash when delayed host restoration returned a valid `playing` snapshot with no active hand. Added a null-safe canonical betting-bound calculation and focused regression; build, 34 focused tests, lint, TypeScript, Milestone 4, and Milestone 5 gates pass. Private hotfix deployment and Safari retest are next.
 - 2026-07-28: Deployed the restoration fix as private Sites version 6 from `c4daa09f23c6c206258754171ef14e0936da6fe0`. Cleared the Safari console, reloaded the same stored host session, waited through restoration, and confirmed the canonical between-hand screen remained interactive with Start Hand available and no new console errors.
 - 2026-07-28: Fixed restored/recovered join-link reconstruction, clipboard error reporting, and blocking notices. Copy confirmations now auto-dismiss after three seconds, can be dismissed manually, and render above gameplay controls. Access remains owner-only pending an explicit owner decision.
+- 2026-07-28: Deployed the share/notice fix in private Sites version 7. Safari confirmed the restored QR and Copy Join Link control, correct clipboard success feedback, and automatic removal after three seconds without covering Start Game.
