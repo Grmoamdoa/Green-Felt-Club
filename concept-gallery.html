@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Green Felt Club — Concept Gallery</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --felt-950: #031f17;
+      --felt-900: #063326;
+      --ivory: #f7ead0;
+      --gold: #d8a84e;
+      --burgundy: #7b171b;
+      --muted: #a8b2a4;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--felt-950);
+      color: var(--ivory);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+
+    header, main, footer {
+      width: min(1180px, calc(100% - 32px));
+      margin-inline: auto;
+    }
+
+    header { padding: 56px 0 28px; }
+
+    h1, h2, h3 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 600;
+      letter-spacing: .02em;
+    }
+
+    h1 { margin: 0 0 8px; font-size: clamp(2.2rem, 6vw, 4.8rem); }
+    h2 { margin: 52px 0 8px; color: var(--gold); }
+    h3 { margin: 16px 0 4px; }
+    p { max-width: 78ch; }
+
+    .notice {
+      margin: 28px 0;
+      padding: 16px 18px;
+      border: 1px solid var(--gold);
+      background: var(--felt-900);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 28px;
+      align-items: start;
+    }
+
+    article {
+      padding: 12px;
+      border: 1px solid color-mix(in srgb, var(--gold), transparent 35%);
+      background: #05271e;
+      box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+    }
+
+    article img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #00180f;
+      border: 1px solid #9d772f;
+    }
+
+    article p { color: var(--muted); font-size: .94rem; }
+
+    .status {
+      display: inline-block;
+      padding: 3px 8px;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .exploration article { opacity: .86; }
+
+    a { color: var(--ivory); }
+    footer { padding: 56px 0; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="status">Design package · 2026-07-28</div>
+    <h1>Green Felt Club</h1>
+    <p>Phone-first digital chip and pot companion for an in-person poker table using physical cards.</p>
+    <div class="notice">
+      These generated images are documentation only. The production interface will be live HTML, CSS, text, generated QR data, and code-native symbols/icons. No concept image, crop, raster texture, or flattened control will be used as a front-facing UI asset.
+    </div>
+  </header>
+
+  <main>
+    <h2>Approved direction</h2>
+    <p>These six snapshots establish the Green Felt Club visual language and key compositions. Dynamic behavior is defined in the accompanying specifications.</p>
+
+    <section class="grid">
+      <article>
+        <img src="concepts/approved/01-start-screen.png" alt="Green Felt Club start screen concept">
+        <h3>1. Start</h3>
+        <p>Create a table, join by code, or learn how the companion works.</p>
+      </article>
+      <article>
+        <img src="concepts/approved/02-host-table-setup.png" alt="Green Felt Club host table setup concept">
+        <h3>2. Host setup</h3>
+        <p>Table name, starting stack, blinds, seats, and host identity.</p>
+      </article>
+      <article>
+        <img src="concepts/approved/03-host-lobby.png" alt="Green Felt Club host lobby concept">
+        <h3>3. Host lobby</h3>
+        <p>Share the table, observe joined seats, lock settings, and start the game.</p>
+      </article>
+      <article>
+        <img src="concepts/approved/04-player-lobby.png" alt="Green Felt Club player lobby concept">
+        <h3>4. Player lobby</h3>
+        <p>Edit identity, select a seat, and wait for the host. The waiting panel is state-dependent.</p>
+      </article>
+      <article>
+        <img src="concepts/approved/05-gameplay.png" alt="Green Felt Club gameplay concept">
+        <h3>5. Gameplay</h3>
+        <p>Stable seat map, central pot, recent action/history button, and legal action dock.</p>
+      </article>
+      <article>
+        <img src="concepts/approved/06-host-controls.png" alt="Green Felt Club in-game host control panel concept">
+        <h3>6. Host controls</h3>
+        <p>Role-aware administration with routine controls separated from destructive actions.</p>
+      </article>
+    </section>
+
+    <section class="exploration">
+      <h2>Exploration archive</h2>
+      <p>Earlier directions retained for provenance. They are not approved screen designs.</p>
+      <div class="grid">
+        <article>
+          <img src="concepts/exploration/01-pixel-poker.png" alt="Pixel Poker exploratory concept">
+          <h3>Pixel Poker</h3>
+          <p>8/16-bit arcade direction.</p>
+        </article>
+        <article>
+          <img src="concepts/exploration/02-poker-ledger.png" alt="Poker Ledger exploratory concept">
+          <h3>Poker Ledger</h3>
+          <p>Calm, accounting-ledger direction.</p>
+        </article>
+        <article>
+          <img src="concepts/exploration/03-pocket-table.png" alt="Pocket Table exploratory concept">
+          <h3>Pocket Table</h3>
+          <p>Modern spatial control-panel direction.</p>
+        </article>
+        <article>
+          <img src="concepts/exploration/04-green-felt-original.png" alt="Original Green Felt Club concept">
+          <h3>Original Green Felt</h3>
+          <p>Selected direction before the recent-action header revision.</p>
+        </article>
+        <article>
+          <img src="concepts/exploration/05-five-card-social.png" alt="Five Card Social exploratory concept">
+          <h3>Five Card Social</h3>
+          <p>Vintage handbill direction that inspired the action-history treatment.</p>
+        </article>
+        <article>
+          <img src="concepts/exploration/06-midnight-river.png" alt="Midnight River exploratory concept">
+          <h3>Midnight River</h3>
+          <p>Modern high-stakes poker-room direction.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Read <a href="README.md">README.md</a> and <a href="reference/concept-index.md">reference/concept-index.md</a> for authority and implementation notes.
+  </footer>
+</body>
+</html>
