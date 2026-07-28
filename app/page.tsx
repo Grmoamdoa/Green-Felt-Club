@@ -1,7 +1,7 @@
 "use client";
 
 import { QRCodeSVG } from "qrcode.react";
-import { FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { connectionStates, gameplayStates, getGameplayStateDetails, getLobbyStateDetails, lobbyStates, projectTableSeats } from "./table-state.mjs";
 
 type Screen = "start" | "create" | "hostLobby" | "playerLobby" | "gameplay";
@@ -21,8 +21,6 @@ type Player = {
   dealer?: boolean;
   state?: PlayerState;
 };
-
-const serverJoinUrl = "https://green-felt-club.example/join/K7M4";
 
 const initialHistory = [
   "Alex raised to 120",
@@ -172,13 +170,9 @@ export default function Home() {
   const [demoOpen, setDemoOpen] = useState(false);
   const [lobbyState, setLobbyState] = useState<LobbyState>("open");
   const [tableSeatCount, setTableSeatCount] = useState(6);
-  // A deployed QR must advertise the actual runtime origin, never the static
-  // prototype placeholder that keeps server rendering deterministic.
-  const joinUrl = useSyncExternalStore(
-    () => () => {},
-    () => new URL("/join/K7M4", window.location.origin).toString(),
-    () => serverJoinUrl,
-  );
+  const [tableCode, setTableCode] = useState("");
+  const [tableName, setTableName] = useState("Friday Night");
+  const [joinUrl, setJoinUrl] = useState("");
 
   const selectedPlayers = useMemo(
     () => mockLobbyPlayers(tableSeatCount, selectedSeat),
@@ -198,16 +192,10 @@ export default function Home() {
     event.preventDefault();
     const normalized = joinCode.trim().toUpperCase();
     if (normalized.length < 4) return;
-    if (normalized !== "K7M4") {
-      setJoinError("That table code is not available in this prototype.");
-      return;
-    }
-    setJoinError("");
-    setLobbyState("open");
-    setTableSeatCount(6);
-    setSelectedSeat(5);
-    setRole("player");
-    setScreen("playerLobby");
+    fetch(`/api/tables/lookup?code=${encodeURIComponent(normalized)}`).then(async (response) => {
+      if (!response.ok) throw new Error("That table is unavailable.");
+      setJoinError(""); setLobbyState("open"); setTableCode(normalized); setSelectedSeat(2); setRole("player"); setScreen("playerLobby");
+    }).catch((error: unknown) => setJoinError(error instanceof Error ? error.message : "That table is unavailable."));
   };
 
   if (screen === "start") {
@@ -232,7 +220,7 @@ export default function Home() {
                 <button className="button button--burgundy" disabled={joinCode.length < 4}>Join</button>
               </div>
               {joinError && <p className="inline-error" role="alert">{joinError}</p>}
-              <p className="helper">Try <strong>K7M4</strong> to view the player lobby.</p>
+              <p className="helper">Use the four-character code shared by your host.</p>
             </form>
           </div>
           <button className="text-button" onClick={() => setNotice("Physical cards stay on the table. Green Felt Club tracks valueless game counters only.")}>How it works</button>
@@ -243,18 +231,18 @@ export default function Home() {
   }
 
   if (screen === "create") {
-    return <CreateTable onBack={() => setScreen("start")} onCreate={(seatCount) => { setTableSeatCount(seatCount); setSelectedSeat(Math.min(5, seatCount)); setRole("host"); setScreen("hostLobby"); }} />;
+    return <CreateTable onBack={() => setScreen("start")} onCreate={(created) => { setTableSeatCount(created.seatCount); setSelectedSeat(Math.min(5, created.seatCount)); setTableCode(created.code); setTableName(created.tableName); setJoinUrl(created.joinUrl); setRole("host"); setScreen("hostLobby"); }} />;
   }
 
   if (screen === "hostLobby") {
     return (
       <main className="app-shell lobby-screen">
-        <Header title="Friday Night" back={() => setScreen("start")} />
+        <Header title={tableName} back={() => setScreen("start")} />
         <div className="screen-content">
           <Frame className="share-card">
-            <div><span className="eyebrow">Table code</span><strong className="table-code">K7M4</strong><small>Join link expires with this table</small></div>
-            <QRCodeSVG value={joinUrl} size={82} bgColor="#f7ead0" fgColor="#063326" level="M" includeMargin aria-label="QR code for Friday Night table" />
-            <button className="button button--small" onClick={() => setNotice("Join link copied in the prototype.")}>Share link</button>
+            <div><span className="eyebrow">Table code</span><strong className="table-code">{tableCode}</strong><small>Join link expires with this table</small></div>
+            {joinUrl && <QRCodeSVG value={joinUrl} size={82} bgColor="#f7ead0" fgColor="#063326" level="M" includeMargin aria-label={`QR code for ${tableName} table`} />}
+            <button className="button button--small" onClick={() => { void navigator.clipboard?.writeText(joinUrl); setNotice("Join link copied."); }}>Share link</button>
           </Frame>
           <SeatMap players={hostLobbyPlayers} mode="lobby" seatCount={tableSeatCount} compact />
           <p className="map-caption"><strong>{hostLobbyPlayers.length} of {tableSeatCount} joined</strong> · Host anchored at six o&apos;clock</p>
@@ -343,7 +331,7 @@ export default function Home() {
   );
 }
 
-function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (seatCount: number) => void }) {
+function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (created: { seatCount: number; code: string; tableName: string; joinUrl: string }) => void }) {
   const [seats, setSeats] = useState(8);
   const [error, setError] = useState("");
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -358,7 +346,12 @@ function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (seat
       setError("Use names, positive blinds, and a starting stack of at least 20 big blinds.");
       return;
     }
-    onCreate(seats);
+    const hostMode = String(data.get("hostMode") ?? "seated");
+    const idempotencyKey = crypto.randomUUID();
+    fetch("/api/tables", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey, "Origin": window.location.origin }, body: JSON.stringify({ tableName: name, hostName: host, seatCount: seats, startingStack: stack, smallBlind: small, bigBlind: big, hostMode }) }).then(async (response) => {
+      const result = await response.json() as { message?: string; snapshot: { code: string; name: string }; joinUrl: string }; if (!response.ok) throw new Error(result.message ?? "Unable to create table");
+      onCreate({ seatCount: seats, code: result.snapshot.code, tableName: result.snapshot.name, joinUrl: result.joinUrl });
+    }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Unable to create table"));
   };
   return (
     <main className="app-shell form-screen">
@@ -369,6 +362,7 @@ function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (seat
         <div className="split-fields"><label><span>Small blind</span><input name="smallBlind" type="number" min="1" defaultValue="10" /></label><label><span>Big blind</span><input name="bigBlind" type="number" min="1" defaultValue="20" /></label></div>
         <fieldset><legend>Seats (2–8)</legend><div className="seat-picker seat-picker--range">{[2, 3, 4, 5, 6, 7, 8].map((count) => <button type="button" key={count} className={seats === count ? "is-picked" : ""} onClick={() => setSeats(count)} aria-pressed={seats === count}>{count}</button>)}</div></fieldset>
         <label className="field-label" htmlFor="host-name">Host name</label><input id="host-name" name="hostName" defaultValue="Alex" className="large-input" />
+        <fieldset><legend>Host mode</legend><label><input type="radio" name="hostMode" value="seated" defaultChecked /> Seated host</label><label><input type="radio" name="hostMode" value="observer" /> Observer host</label></fieldset>
         <p className="helper">Settings can change before the first hand. Counters are valueless.</p>
         {error && <p className="inline-error" role="alert">{error}</p>}
         <button className="button button--primary button--full">Create lobby</button>

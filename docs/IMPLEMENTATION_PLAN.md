@@ -24,18 +24,28 @@ Last updated: 2026-07-28
 - Added automated tests preventing documentation concept PNG references across deployable app, Worker, build, database, public, and root configuration surfaces; the preserved `docs/planning/` archive is intentionally excluded.
 - Added focused Node tests for pure seat projection and lobby-state helpers, and ignored `*.tsbuildinfo` metadata.
 
+## Milestone 2 release (approved; deployment pending)
+
+- Added explicit migration `drizzle/0001_milestone_2.sql` for tables, players, sessions, idempotency, events, and rate limits; the compatibility probe remains solely in `drizzle/0000_eminent_frank_castle.sql`.
+- Added server-authoritative create, metadata lookup, join/lowest-seat claim, state polling/ETag, and dynamic join URL routes.
+- Added opaque table-scoped cookies, hashed tokens and CSRF material, same-origin mutation checks, expiry-on-access, fixed-window lookup/join limiting, role checks, CAS version checks, lobby commands, event records, and idempotent command replay.
+- The compact API matrix uses eight isolated jars and proves create/replay/mismatch, deterministic joins, refresh restoration, ETag `304`, role enforcement, lock/unlock, rename/leave, stale and duplicate commands, final-seat race artifact exclusion, host recovery, expiry-on-access, real join URLs, and limiter threshold/`Retry-After`.
+- Added `npm run verify:m2`, which creates a fresh local D1 path, injects a temporary ignored runtime binding, starts the local runtime, runs the matrix with `GFC_BASE_URL`, and cleans the binding/runtime state. The real `/join/:code` receiver now performs lookup, join, cookie receipt, and authenticated lowest-seat confirmation.
+- `npm run build`, `npm run lint`, `npx tsc --noEmit`, the Drizzle check, and the existing suite pass. Terra approved the local gate; the release commit, saved version, private deployment, and deployed evidence are the remaining steps.
+- Final local hardening also gives `sessions.token_hash` unique coverage, same-key concurrent command replay, and verifier cleanup that preserves pre-existing `.dev.vars` bytes/mode and waits for runtime termination. Three fresh-D1 matrix runs pass; supervisor review remains pending.
+
 ## Explicitly deferred
 
 - Public deployment/access testing only. The private Sites compatibility probe is deployed and its required deployed behavior is proven.
-- D1, sessions, polling, real sharing, and concurrent seat claims.
+- Full poker gameplay, rules engine, and Milestone 5 features.
 - Server-authoritative commands and the poker rules engine.
 - Deployed Sites compatibility validation, including server routes, D1, browser sessions, polling, and deployment workflow.
 - Real-device keyboard and safe-area validation.
 
 ## Next work
 
-1. Continue into Milestone 2 now that the private compatibility gate is green.
-2. Keep private access unchanged and record any later deployment evidence in `docs/SITES_COMPATIBILITY.md`; do not run a public smoke test.
+1. Push the approved source, configure the production crypto/rate-limit secret, save and deploy owner-only, then run the authenticated private M2 matrix.
+2. Apply targeted review fixes, if any, and rerun the local gate; keep private access unchanged and do not run a public smoke test.
 4. Implement and validate the pure rules engine as Milestone 3 after Milestone 2 passes.
 5. Request explicit approval for the minimal data-free public anonymous-access smoke test before Milestone 4.
 6. Continue into Milestone 4 only after that approved smoke test proves the intended anonymous join architecture.

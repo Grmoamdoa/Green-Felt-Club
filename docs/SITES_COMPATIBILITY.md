@@ -25,7 +25,17 @@ Last updated: 2026-07-28
 
 ## Deployment status
 
-Every Sites deployment URL is a production deployment. Private Sites version 1 was saved from `f25866a` and deployed owner-only. The project remains custom access with one allowed user and no groups; read-only inspection shows `public` is available, but access was not changed and no public smoke test ran. The project has its logical `DB` binding and a secret `COMPATIBILITY_PROBE_SECRET` (stored as a secret and never returned in plaintext). A temporary per-command `http.curloptResolve` override restored only the source push; it was not persisted. The private deployment exposes the expected runtime origin.
+Every Sites deployment URL is a production deployment. Private Sites version 1 was saved from `f25866a` and deployed owner-only. The project remains custom access with one allowed user and no groups; read-only inspection shows `public` is available, but access was not changed and no public smoke test ran. The project has its logical `DB` binding and a secret `COMPATIBILITY_PROBE_SECRET` (stored as a secret and never returned in plaintext). The private deployment exposes the expected runtime origin. This Milestone 2 pass made no deployment, saved-version, or access change.
+
+## Milestone 2 local evidence
+
+- `drizzle/0001_milestone_2.sql` is the explicit production schema path for tables, players, sessions, idempotency records, events, and rate limits; the compatibility probe remains in `drizzle/0000_eminent_frank_castle.sql`.
+- Local D1 migration execution succeeded against the generated `DB` binding.
+- The compact API matrix uses eight isolated cookie jars and proves create/replay/mismatch, seven joins on an eight-seat table, refresh restoration, ETag `304`, role enforcement, lock/unlock, rename/leave, stale and duplicate commands, final-seat race artifact exclusion, host recovery, expiry-on-access, real join URLs, and limiter threshold/`Retry-After`.
+- `npm run build`, `npm run lint`, `npx tsc --noEmit`, and all existing invariants pass.
+- These are local results only. Terra approved the Milestone 2 release; the private deployment and corresponding deployed M2 evidence remain pending.
+- `npm run verify:m2` is the reproducible local verification command; it owns the temporary runtime binding and fresh local D1 state, then cleans both.
+- The verifier preserves/restores any pre-existing `.dev.vars` byte-for-byte and by mode, waits for bounded runtime shutdown before D1 cleanup, and the local matrix has passed three consecutive fresh-D1 runs.
 
 ## Exact private deployment gate
 

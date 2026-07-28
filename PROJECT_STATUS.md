@@ -21,11 +21,11 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestone 1 static prototype and the compatibility gate are complete. Private Sites version 1 is deployed owner-only from the committed source. Authenticated deployed checks proved migration-backed state, Secure/HttpOnly/SameSite cookie restoration, secret availability without disclosure, D1 batch CAS success plus stale rejection, ETag/304 polling, runtime-origin probe compatibility, and structured Worker logging. `npm test` (11 passing), `npm run lint`, and `npx tsc --noEmit` remain green. The public mode is available but access remains custom with one allowed user and no groups; no public smoke test was run.
+Milestone 1 static prototype and the compatibility gate are complete. Private Sites version 1 is deployed owner-only from the committed source. Milestone 2 is supervisor-approved with a green local acceptance matrix; its release commit, private deployment, and deployed M2 evidence are pending. `npm test`, `npm run lint`, and `npx tsc --noEmit` are green. The public mode is available but access remains custom with one allowed user and no public smoke test was run.
 
 ## Next actions
 
-1. Implement and validate Milestone 2 integration coverage against the private deployed architecture.
+1. Commit and push the supervisor-approved Milestone 2 implementation, then save and deploy it owner-only for the private acceptance gate.
 2. Implement and validate Milestone 3's pure rules engine after Milestone 2 passes.
 4. Request explicit approval for a minimal data-free public anonymous-access smoke test immediately before Milestone 4.
 5. If approved and green, implement Milestone 4 and its four-client repeated-hand acceptance flow.
@@ -56,3 +56,5 @@ Milestone 1 static prototype and the compatibility gate are complete. Private Si
 - 2026-07-28: Implemented the isolated local compatibility probe and generated `drizzle/0000_eminent_frank_castle.sql`. Local build/test/lint/type/diff checks pass. Deployment and access verification are blocked until the master task authorizes the required commit/push; no public access was enabled or tested.
 - 2026-07-28: Corrected the compatibility record's logical-versus-concrete D1 wording and added constant-time session-hash comparison. Created the initial source revision and private Sites project; the supplied source remote could not resolve via DNS, so no push, secret configuration, version, D1 resource, or deployment was attempted. Read-only access inspection found custom owner-only access (one allowed user, no groups) and that public mode is available; access was not changed. One bounded recovery used a fresh source credential, confirmed no A/AAAA response for the remote host, and reproduced the authenticated push DNS failure.
 - 2026-07-28: Used a one-command DNS override only for the provided source host, pushed the blocker-record revision, configured a secret in Sites, packaged/saved private version 1, and deployed owner-only. Deployed session, CAS, conditional-poll, secret-presence, runtime-origin, and logging checks passed. Public access remained unchanged and no public smoke test ran.
+- 2026-07-28: Addressed Milestone 2 release blockers locally: moved the numbered migration into `drizzle/`, added encrypted create replay, mutation-nonce CAS guards, required Origin/constant-time checks, atomic salted rate limits, host recovery, expiry renewal, real create QR wiring, and the reproducible eight-jar API matrix. Milestone 2 remains unreleased pending supervisor review and deployed evidence.
+- 2026-07-28: Closed the final local Terra P1s: `verify:m2` preserves/restores pre-existing `.dev.vars` and awaits bounded runtime shutdown, `sessions.token_hash` is uniquely indexed, and same-key concurrent commands replay the winning response. Three fresh-D1 runs plus static checks pass; supervisor review remains pending.

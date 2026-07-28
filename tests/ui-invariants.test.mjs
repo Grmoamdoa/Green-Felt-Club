@@ -30,7 +30,7 @@ test("dialogs isolate the gameplay surface and expose their controls", async () 
 
 test("seat count is carried from creation into host and gameplay review surfaces", async () => {
   const page = await source("app/page.tsx");
-  assert.match(page, /onCreate=\{\(seatCount\)/);
+  assert.match(page, /onCreate=\{\(created\)/);
   assert.match(page, /seatCount=\{tableSeatCount\}/);
   assert.match(page, /mockHostLobbyPlayers/);
   assert.match(page, /mockGameplayPlayers/);

@@ -40,3 +40,9 @@ test("the public surface has no raster production design assets", async () => {
   const files = await sourceFiles("public");
   assert.equal(files.some((file) => /\.(png|jpe?g|webp|gif)$/i.test(file)), false);
 });
+
+test("the M2 migration is archived only in the Sites drizzle path", async () => {
+  const drizzleMigration = new URL("../drizzle/0001_milestone_2.sql", import.meta.url);
+  assert.equal((await readFile(drizzleMigration, "utf8")).includes("compatibility_probe"), false);
+  await assert.rejects(() => readFile(new URL("../migrations/0001_milestone_2.sql", import.meta.url), "utf8"));
+});
