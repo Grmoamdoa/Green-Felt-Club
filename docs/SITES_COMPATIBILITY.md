@@ -28,11 +28,11 @@ Last updated: 2026-07-28
 
 ## Deployment status
 
-Every Sites deployment URL is a production deployment. An owner-only Sites project now exists, with custom access limited to one allowed user and no groups. Read-only inspection reports that `public` is an available access mode; access was not changed and no public smoke test was run. The local source declares the logical `DB` binding only; no concrete D1 resource, runtime secret, saved version, deployment, URL, or Worker log exists. The supplied source remote failed DNS resolution before the initial revision could be pushed, so the deployment flow is blocked before packaging.
+Every Sites deployment URL is a production deployment. An owner-only Sites project now exists, with custom access limited to one allowed user and no groups. Read-only inspection reports that `public` is an available access mode; access was not changed and no public smoke test was run. The local source declares the logical `DB` binding only; no concrete D1 resource, runtime secret, saved version, deployment, URL, or Worker log exists. The supplied source remote failed DNS resolution before the initial revision could be pushed. One bounded recovery obtained a fresh write credential, returned no A or AAAA record for the remote hostname from the system/bounded DNS checks, and reproduced the authenticated `Could not resolve host` failure, so the deployment flow remains blocked before packaging.
 
 ## Exact private deployment gate
 
-1. Restore DNS reachability to the supplied private Sites source remote and push the existing initial revision; do not create another project or change access.
+1. Restore DNS reachability to the supplied private Sites source remote and push the unchanged initial revision; do not create another project or change access.
 2. Configure its `DB` binding and secret `COMPATIBILITY_PROBE_SECRET`, package the committed source plus migration, save a version, and deploy it owner-only.
 3. Privately verify migration application, one successful and one stale CAS, cookie survival through refresh, secret-presence response with no leakage, structured Worker logs, ETag/304, and a QR that resolves to the deployed origin.
 4. Read and record the existing access policy's public-anonymous capability without changing it. Stop and revise the architecture if D1 CAS, cookie restoration, or intended access behavior fails.

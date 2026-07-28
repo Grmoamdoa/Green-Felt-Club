@@ -34,7 +34,7 @@ Last updated: 2026-07-28
 
 ## Next work
 
-1. Restore DNS reachability to the private Sites source remote, push the existing initial revision, then privately deploy the compatibility probe with `DB` and `COMPATIBILITY_PROBE_SECRET` configured by Sites.
+1. Restore DNS reachability to the private Sites source remote (a fresh credential and bounded A/AAAA lookup still found no remote-host address), push the unchanged initial revision, then privately deploy the compatibility probe with `DB` and `COMPATIBILITY_PROBE_SECRET` configured by Sites.
 2. Record deployed D1 transaction, cookie restoration, secrets, logs, polling/ETag, QR, deployment/version, and access findings in `docs/SITES_COMPATIBILITY.md`; do not alter access or run a public smoke test.
 3. Continue into Milestone 2 only if the compatibility gate is green.
 4. Implement and validate the pure rules engine as Milestone 3 after Milestone 2 passes.
