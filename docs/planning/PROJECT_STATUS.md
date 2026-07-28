@@ -21,12 +21,11 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 are implemented and locally green; Milestone 4 is deployed in private Sites version 4 from commit `51e4c00d90e8040b2c9f948005da2dca1ba03ec5`. M5 adds the complete host-management and recovery boundary, including approved between-hand top-ups. M6’s automatable gate is green: six isolated clients completed 50 consecutive hands with counter conservation, convergence, and conditional polling; retention, secret-safe operations logging, and invariant error reporting are implemented. Access remains custom owner-only with one allowed user and no groups. The remaining M6 work is the owner’s physical portrait-phone/game-night acceptance and review of the newly deployed private version.
+Milestones 2–5 and the Milestone 6 automated gate are complete and deployed in private Sites version 5 from commit `41e0078fe692300da1754a962f34d5fade91cf17`. The complete regression gate passed before deployment, including the six-client/50-hand convergence, conservation, and conditional-poll fixture. Access remains custom owner-only with one allowed user and no groups, and post-deployment inspection found no recent error-level Worker events. The remaining M6 work is the owner’s physical portrait-phone/game-night acceptance.
 
 ## Next actions
 
-1. Complete the full regression/audit gate, then commit, push, save, and deploy the new revision without changing custom owner-only access.
-2. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night/deployment approval.
+1. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance. This is the only remaining milestone gate.
 
 ## Resolved product decisions
 
@@ -72,3 +71,4 @@ Milestones 2–5 are implemented and locally green; Milestone 4 is deployed in p
 - 2026-07-28: Pushed and deployed private Sites version 4 from `51e4c00d90e8040b2c9f948005da2dca1ba03ec5`; Safari created and reloaded host table `674H` successfully. Access remained custom owner-only with one user and no groups.
 - 2026-07-28: Completed Milestone 5 locally: authenticated CAS/idempotent/logged host management, confirmations, correction preview/reason, requested/approved top-ups, pause/resume, latest-safe undo, roster/dealer/blind changes, cancel-to-hand-start, final summary, authority transfer, rotated recovery keys, and paused/invariant recovery. Fresh-D1 `verify:m5` is green.
 - 2026-07-28: Completed automatable Milestone 6 hardening: seven-day ended-table deletion on access, secret-safe command analytics, error-level invariant reporting, recovery UI, and a fresh-D1 six-client/50-hand convergence/conservation/conditional-poll fixture. Real-device and game-night acceptance remain owner-dependent per `docs/BETA_ACCEPTANCE.md`.
+- 2026-07-28: Re-ran the complete regression gate successfully and deployed commit `41e0078fe692300da1754a962f34d5fade91cf17` as private Sites version 5. Access remained custom owner-only with one allowed user and no groups; no recent error-level Worker events were present. Only the owner physical phone/game-night acceptance remains.

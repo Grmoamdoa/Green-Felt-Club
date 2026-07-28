@@ -54,8 +54,13 @@ Last updated: 2026-07-28
 
 ## Next work
 
-1. Run the complete regression gate, commit/push the reviewed revision, save and deploy a new owner-only Sites version, and verify access remains custom with one owner and no groups.
-2. The owner performs the real-device/game-night checklist in `docs/BETA_ACCEPTANCE.md` and gives final acceptance.
+1. The owner performs the real-device/game-night checklist in `docs/BETA_ACCEPTANCE.md` and gives final acceptance. This is the only remaining milestone gate.
+
+## Milestone 5–6 release complete
+
+- The complete regression gate passed on 2026-07-28: production build, lint, TypeScript, 33 focused tests, the Milestone 2 API matrix, seven Milestone 4 fixtures, three Milestone 5 fixtures, and the six-client/50-hand Milestone 6 fixture.
+- Commit `41e0078fe692300da1754a962f34d5fade91cf17` was already present on the configured source branch and saved as Sites version 5. Version 5 is now deployed successfully at the owner-only production URL.
+- Post-deployment inspection confirms custom access revision 3, one allowed owner, no groups, and no recent error-level Worker events. Access was not changed.
 
 ## Resolved decisions
 

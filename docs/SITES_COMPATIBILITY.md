@@ -36,7 +36,7 @@ Last updated: 2026-07-28
 
 ## Deployment status
 
-Every Sites deployment URL is a production deployment. Private Sites version 4 was saved from `51e4c00d90e8040b2c9f948005da2dca1ba03ec5` and deployed owner-only. The project remains custom access with one allowed user and no groups. The project has its logical `DB` binding and secret runtime binding; secret values are never returned or logged. The current private deployment exposes the expected runtime origin and passed a fresh host-lobby reload smoke.
+Every Sites deployment URL is a production deployment. Private Sites version 5 was saved from `41e0078fe692300da1754a962f34d5fade91cf17` and deployed owner-only after the complete local regression gate passed. The project remains custom access revision 3 with one allowed user and no groups. The project has its logical `DB` binding and secret runtime binding; secret values are never returned or logged. The current private deployment exposes the expected runtime origin, and post-deployment inspection found no recent error-level Worker events.
 
 ## Milestone 2 local evidence
 
@@ -50,7 +50,7 @@ Every Sites deployment URL is a production deployment. Private Sites version 4 w
 
 ## Milestones 4–6 status
 
-- Milestone 4 is deployed privately / GREEN. Milestone 5 is locally complete with focused fresh-D1 management/recovery coverage. Milestone 6 automated hardening is complete, including six isolated clients completing 50 consecutive convergent hands without counter drift and conditional `304` polling. A new owner-only version still needs the exact push/save/deploy sequence; physical phone/game-night testing remains the owner’s final gate. Do not change access.
+- Milestones 4 and 5 and the Milestone 6 automated gate are deployed privately in Sites version 5. The six-client fixture completed 50 consecutive convergent hands without counter drift and proved conditional `304` polling. Physical phone/game-night testing remains the owner’s final gate. Do not change access.
 
 ## Exact private deployment gate
 
