@@ -2,6 +2,7 @@
 
 import { QRCodeSVG } from "qrcode.react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
 import { connectionStates, gameplayStates, getGameplayStateDetails, getLobbyStateDetails, lobbyStates, projectTableSeats } from "./table-state.mjs";
 
 type Screen = "start" | "create" | "hostLobby" | "playerLobby" | "gameplay";
@@ -29,8 +30,12 @@ type CanonicalSnapshot = {
   status: string;
   version: number;
   seatCount: number;
-  viewer: { playerId: string | null; role: string };
+  settings: { startingStack: number; smallBlind: number; bigBlind: number };
+  viewer: { sessionId?: string; playerId: string | null; role: string; csrfToken?: string };
   players: Array<{ playerId: string; seat: number | null; name: string; role: string; status: string; stack?: number }>;
+  legalActions?: string[];
+  hand?: { dealerSeat: number; street: string; actionSeat: number | null; currentBet: number; lastFullRaiseIncrement: number; awaitingStreetConfirmation: "flop" | "turn" | "river" | null; players: Array<{ id: string; seat: number; stack: number; folded: boolean; allIn: boolean; handCommitment: number; streetCommitment: number }>; pots: Array<{ id: string; amount: number; eligiblePlayerIds: string[]; commitmentLevel: number }>; unmatchedReturns: Array<{ playerId: string; amount: number; commitmentLevel: number }>; pendingWinners: Record<string, string[]> } | null;
+  recentEvents?: Array<{ type: string; payload: Record<string, unknown>; actorPlayerId: string | null; affectedPlayerId?: string | null }>;
 };
 
 const initialHistory = [
@@ -104,6 +109,8 @@ function SeatMap({
   seatCount,
   interactionDisabled = false,
   compact = false,
+  pot = 460,
+  blindText = "Blinds 10 / 20",
 }: {
   players: Player[];
   mode: "lobby" | "game";
@@ -112,6 +119,8 @@ function SeatMap({
   seatCount: number;
   interactionDisabled?: boolean;
   compact?: boolean;
+  pot?: number;
+  blindText?: string;
 }) {
   const seats = projectTableSeats(players, seatCount);
 
@@ -144,10 +153,10 @@ function SeatMap({
         );
       })}
       {mode === "game" && (
-        <div className="pot-display" aria-label="Current pot 460">
+        <div className="pot-display" aria-label={`Current pot ${pot}`}>
           <span>Pot</span>
-          <strong>460</strong>
-          <small>Blinds 10 / 20</small>
+          <strong>{pot.toLocaleString("en-CA")}</strong>
+          <small>{blindText}</small>
         </div>
       )}
     </div>
@@ -170,7 +179,6 @@ export default function Home() {
   const [handState, setHandState] = useState<HandState>("turn");
   const [connection, setConnection] = useState<Connection>("connected");
   const [selectedSeat, setSelectedSeat] = useState(5);
-  const [locked, setLocked] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [history, setHistory] = useState(initialHistory);
@@ -196,7 +204,7 @@ export default function Home() {
         const result = await response.json() as { snapshot?: CanonicalSnapshot; code?: string };
         if (response.ok && result.snapshot?.viewer.role === "host") {
           const restored = result.snapshot;
-          setCanonicalHostSnapshot(restored); setTableSeatCount(restored.seatCount); setTableCode(restored.code); setTableName(restored.name); setRole("host"); setScreen("hostLobby");
+          setCanonicalHostSnapshot(restored); setTableSeatCount(restored.seatCount); setTableCode(restored.code); setTableName(restored.name); setRole("host"); setScreen(restored.status === "playing" || restored.status === "paused_invariant" ? "gameplay" : "hostLobby");
         } else if (response.status === 401 || response.status === 404 || result.snapshot?.status === "expired") {
           window.localStorage.removeItem("gfc_host_lobby");
           setNotice(result.snapshot?.status === "expired" ? "This table has expired." : "Your host session is no longer available.");
@@ -204,6 +212,27 @@ export default function Home() {
       }).catch(() => setNotice("Unable to restore your host lobby right now."));
     } catch { window.localStorage.removeItem("gfc_host_lobby"); }
   }, []);
+
+  useEffect(() => {
+    if (!canonicalHostSnapshot) return;
+    let stopped = false; let inFlight = false; let etag = ""; let timer: ReturnType<typeof setTimeout>; let failures = 0; let lastWakeAt = 0; let generation = 0;
+    const poll = async () => {
+      if (stopped || inFlight) return;
+      inFlight = true; const requestGeneration = ++generation;
+      try {
+        const response = await fetch(`/api/tables/${canonicalHostSnapshot.tableId}/state`, { credentials: "include", headers: { Origin: window.location.origin, ...(etag ? { "If-None-Match": etag } : {}) } }); etag = response.headers.get("etag") ?? etag;
+        if (response.status === 200) { const result = await response.json() as { snapshot?: CanonicalSnapshot }; if (!stopped && requestGeneration === generation && result.snapshot?.viewer.role === "host") setCanonicalHostSnapshot(result.snapshot); }
+        failures = response.ok || response.status === 304 ? 0 : failures + 1;
+      } catch { failures += 1; /* retry without changing the last canonical balance */ }
+      finally { inFlight = false; if (!stopped) { const hidden = document.visibilityState === "hidden"; const delay = pollDelay({ phase: canonicalHostSnapshot.status === "playing" ? "gameplay" : "lobby", hidden, failures }); timer = setTimeout(() => void poll(), delay); } }
+    };
+    const wake = (event: "visibilitychange" | "focus" | "pageshow" | "online") => { if (!shouldWakePoll(event, document.visibilityState as "visible" | "hidden") || !shouldDeduplicateWake(lastWakeAt, Date.now())) return; lastWakeAt = Date.now(); clearTimeout(timer); void poll(); };
+    const onVisibility = () => wake("visibilitychange"); const onFocus = () => wake("focus"); const onPageshow = () => wake("pageshow"); const onOnline = () => wake("online");
+    document.addEventListener("visibilitychange", onVisibility); window.addEventListener("focus", onFocus); window.addEventListener("pageshow", onPageshow); window.addEventListener("online", onOnline); void poll();
+    return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", onVisibility); window.removeEventListener("focus", onFocus); window.removeEventListener("pageshow", onPageshow); window.removeEventListener("online", onOnline); };
+  // The loop restarts only when table identity or lifecycle cadence changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canonicalHostSnapshot?.tableId, canonicalHostSnapshot?.status]);
 
   const selectedPlayers = useMemo(
     () => mockLobbyPlayers(tableSeatCount, selectedSeat),
@@ -226,10 +255,16 @@ export default function Home() {
     event.preventDefault();
     const normalized = joinCode.trim().toUpperCase();
     if (normalized.length < 4) return;
-    fetch(`/api/tables/lookup?code=${encodeURIComponent(normalized)}`).then(async (response) => {
-      if (!response.ok) throw new Error("That table is unavailable.");
-      setJoinError(""); setLobbyState("open"); setTableCode(normalized); setSelectedSeat(2); setRole("player"); setScreen("playerLobby");
-    }).catch((error: unknown) => setJoinError(error instanceof Error ? error.message : "That table is unavailable."));
+    window.location.assign(`/join/${encodeURIComponent(normalized)}`);
+  };
+
+  const sendCanonicalCommand = async (type: string, args: Record<string, unknown> = {}) => {
+    if (!canonicalHostSnapshot) throw new Error("Canonical table state is unavailable.");
+    const response = await fetch(`/api/tables/${canonicalHostSnapshot.tableId}/commands`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Origin: window.location.origin, "X-GFC-CSRF": canonicalHostSnapshot.viewer.csrfToken ?? "" }, body: JSON.stringify({ expectedVersion: canonicalHostSnapshot.version, idempotencyKey: crypto.randomUUID(), command: { type, ...args } }) });
+    const result = await response.json() as { snapshot?: CanonicalSnapshot; message?: string };
+    if (!response.ok) throw new Error(result.message ?? "That action is no longer current.");
+    if (result.snapshot) setCanonicalHostSnapshot(result.snapshot);
+    return result.snapshot;
   };
 
   if (screen === "start") {
@@ -265,7 +300,7 @@ export default function Home() {
   }
 
   if (screen === "create") {
-    return <CreateTable onBack={() => setScreen("start")} onCreate={(created) => { window.localStorage.setItem("gfc_host_lobby", JSON.stringify({ tableId: created.tableId, code: created.code })); setCanonicalHostSnapshot(null); setTableSeatCount(created.seatCount); setSelectedSeat(Math.min(5, created.seatCount)); setTableCode(created.code); setTableName(created.tableName); setJoinUrl(created.joinUrl); setRole("host"); setScreen("hostLobby"); }} />;
+    return <CreateTable onBack={() => setScreen("start")} onCreate={(created) => { window.localStorage.setItem("gfc_host_lobby", JSON.stringify({ tableId: created.tableId, code: created.code })); setCanonicalHostSnapshot(created.snapshot); setTableSeatCount(created.seatCount); setSelectedSeat(Math.min(5, created.seatCount)); setTableCode(created.code); setTableName(created.tableName); setJoinUrl(created.joinUrl); setRole("host"); setScreen("hostLobby"); }} />;
   }
 
   if (screen === "hostLobby") {
@@ -281,10 +316,10 @@ export default function Home() {
           <SeatMap players={hostLobbyPlayers} mode="lobby" seatCount={tableSeatCount} compact />
           <p className="map-caption"><strong>{hostJoinedCount} of {tableSeatCount} joined</strong> · Host anchored at six o&apos;clock</p>
           <div className="two-up">
-            <button className="button button--secondary" onClick={() => { setLocked(!locked); setNotice(locked ? "Lobby unlocked." : "Lobby locked. New seats are paused."); }}>{locked ? "Unlock table" : "Lock table"}</button>
+            <button className="button button--secondary" onClick={() => { const type = canonicalHostSnapshot?.status === "lobby_locked" ? "unlock_lobby" : "lock_lobby"; void sendCanonicalCommand(type).then(() => setNotice(type === "lock_lobby" ? "Lobby locked." : "Lobby unlocked.")).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Unable to change lobby state.")); }}>{canonicalHostSnapshot?.status === "lobby_locked" ? "Unlock table" : "Lock table"}</button>
             <button className="button button--secondary" onClick={() => setNotice("Settings are editable before the first hand in production.")}>Edit settings</button>
           </div>
-          <button className="button button--primary button--full" onClick={() => { setRole("host"); setScreen("gameplay"); setNotice("Mock game started. No rules engine is running."); }}>Start game</button>
+          <button className="button button--primary button--full" onClick={() => { void sendCanonicalCommand("start_game").then(() => { setRole("host"); setScreen("gameplay"); }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Unable to start game.")); }}>Start game</button>
           {notice && <p className="toast" role="status">{notice}</p>}
         </div>
       </main>
@@ -320,6 +355,8 @@ export default function Home() {
       </main>
     );
   }
+
+  if (canonicalHostSnapshot) return <CanonicalGameplay key={canonicalHostSnapshot.version} snapshot={canonicalHostSnapshot} onCommand={sendCanonicalCommand} onBack={() => setScreen("hostLobby")} notice={notice} setNotice={setNotice} />;
 
   const gameDetails = getGameplayStateDetails(handState, connection);
   const localGameState = gameDetails.localPlayerState as PlayerState | undefined;
@@ -365,7 +402,28 @@ export default function Home() {
   );
 }
 
-function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (created: { tableId: string; seatCount: number; code: string; tableName: string; joinUrl: string }) => void }) {
+function CanonicalGameplay({ snapshot, onCommand, onBack, notice, setNotice }: { snapshot: CanonicalSnapshot; onCommand: (type: string, args?: Record<string, unknown>) => Promise<CanonicalSnapshot | undefined>; onBack: () => void; notice: string; setNotice: (notice: string) => void }) {
+  const [amount, setAmount] = useState(""); const [winnerSelections, setWinnerSelections] = useState<Record<string, string[]>>(snapshot.hand?.pendingWinners ?? {});
+  const hand = snapshot.hand; const viewer = hand?.players.find((player) => player.id === snapshot.viewer.playerId); const actingPlayer = hand?.players.find((player) => player.seat === hand.actionSeat); const legal = new Set(snapshot.legalActions ?? []); const potTotal = hand?.pots.reduce((total, pot) => total + pot.amount, 0) ?? 0; const owed = viewer && hand ? Math.max(0, hand.currentBet - viewer.streetCommitment) : 0; const actingOwed = actingPlayer && hand ? Math.max(0, hand.currentBet - actingPlayer.streetCommitment) : 0; const maxTarget = viewer ? viewer.streetCommitment + viewer.stack : 0; const minTarget = legal.has("raise_to") ? hand!.currentBet + hand!.lastFullRaiseIncrement : hand?.currentBet === 0 ? snapshot.settings.bigBlind : hand!.currentBet + hand!.lastFullRaiseIncrement;
+  const run = (type: string, args: Record<string, unknown> = {}) => void onCommand(type, args).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "That action is no longer current."));
+  const toggleWinner = (potId: string, playerId: string) => setWinnerSelections((current) => ({ ...current, [potId]: current[potId]?.includes(playerId) ? current[potId].filter((id) => id !== playerId) : [...(current[potId] ?? []), playerId] }));
+  const playerView = snapshot.players.filter((player) => player.status === "active" && player.seat !== null).map((player) => ({ name: player.name, seat: player.seat as number, local: player.playerId === snapshot.viewer.playerId, host: player.role === "host", stack: player.stack, dealer: hand?.dealerSeat === player.seat, state: hand?.players.find((item) => item.id === player.playerId)?.folded ? "folded" as const : hand?.actionSeat === player.seat ? "acting" as const : undefined }));
+  return <main className="app-shell gameplay-screen">
+    <Header title={snapshot.name} back={onBack} />
+    <div className="game-meta"><span className="dealer-mini">D</span><span>{hand ? `${hand.street} · v${snapshot.version}` : `Lobby · v${snapshot.version}`}</span><span aria-label="Canonical server state">●</span></div>
+    <SeatMap players={playerView} mode="game" seatCount={snapshot.seatCount} pot={potTotal} blindText={`Blinds ${snapshot.settings.smallBlind} / ${snapshot.settings.bigBlind}`} />
+    <section className="status-zone is-active" aria-live="polite" aria-atomic="true"><span>{snapshot.status === "paused_invariant" ? "Paused for review" : hand?.awaitingStreetConfirmation ? `Confirm physical ${hand.awaitingStreetConfirmation}` : hand?.actionSeat === viewer?.seat ? "Your turn" : hand?.street ?? snapshot.status}</span><p>{hand ? `Canonical state v${snapshot.version}; current bet ${hand.currentBet}; no speculative balances.` : "Waiting for the host to start a hand."}</p></section>
+    <div className="action-dock" aria-label="Canonical gameplay actions">
+      {(["fold", "check", "call", "all_in"] as const).map((type) => <button key={type} className={`button ${type === "fold" ? "button--burgundy" : type === "check" ? "button--primary" : "button--gold"}`} disabled={!legal.has(type)} onClick={() => run(type)}>{type === "all_in" ? "All in" : type === "call" ? `Call ${owed}` : type}</button>)}
+    </div>
+    <div className="two-up"><label className="field-label" htmlFor="canonical-amount">Amount <input id="canonical-amount" type="number" min={minTarget} max={maxTarget} value={amount} onChange={(event) => setAmount(event.target.value)} disabled={!legal.has("bet_to") && !legal.has("raise_to")} /></label><button className="button button--primary" disabled={(!legal.has("bet_to") && !legal.has("raise_to")) || !Number.isSafeInteger(Number(amount)) || Number(amount) < minTarget || Number(amount) > maxTarget} onClick={() => run(legal.has("raise_to") ? "raise_to" : "bet_to", { amount: Number(amount) })}>{legal.has("raise_to") ? "Raise to" : "Bet to"}</button></div>
+    <div className="two-up">{legal.has("start_hand") && <button className="button button--primary" onClick={() => run("start_hand")}>Start hand</button>}{legal.has("confirm_flop") && <button className="button button--primary" onClick={() => run("confirm_flop")}>Confirm flop</button>}{legal.has("confirm_turn") && <button className="button button--primary" onClick={() => run("confirm_turn")}>Confirm turn</button>}{legal.has("confirm_river") && <button className="button button--primary" onClick={() => run("confirm_river")}>Confirm river</button>}{legal.has("host_resolve_actor") && <button className="button button--burgundy" onClick={() => run("host_resolve_actor", { resolution: actingOwed ? "fold" : "check" })}>{actingOwed ? "Resolve fold" : "Resolve check"}</button>}</div>
+    {hand?.street === "showdown" && <Frame className="waiting-card"><h3>Showdown</h3>{hand.pots.map((pot) => <fieldset key={pot.id}><legend>{pot.id} · {pot.amount}</legend>{pot.eligiblePlayerIds.map((id) => <label key={id}><input type="checkbox" checked={winnerSelections[pot.id]?.includes(id) ?? false} onChange={() => toggleWinner(pot.id, id)} />{snapshot.players.find((player) => player.playerId === id)?.name ?? id}</label>)}<button className="button button--small" disabled={!winnerSelections[pot.id]?.length} onClick={() => run("select_pot_winners", { potId: pot.id, winnerIds: winnerSelections[pot.id] })}>Select winners</button></fieldset>)}{legal.has("confirm_settlement") && <button className="button button--primary button--full" onClick={() => run("confirm_settlement")}>Confirm settlement</button>}</Frame>}
+    {notice && <p className="toast" role="status">{notice}</p>}
+  </main>;
+}
+
+function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (created: { tableId: string; seatCount: number; code: string; tableName: string; joinUrl: string; snapshot: CanonicalSnapshot }) => void }) {
   const [seats, setSeats] = useState(8);
   const [error, setError] = useState("");
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -383,8 +441,8 @@ function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (crea
     const hostMode = String(data.get("hostMode") ?? "seated");
     const idempotencyKey = crypto.randomUUID();
     fetch("/api/tables", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey, "Origin": window.location.origin }, body: JSON.stringify({ tableName: name, hostName: host, seatCount: seats, startingStack: stack, smallBlind: small, bigBlind: big, hostMode }) }).then(async (response) => {
-      const result = await response.json() as { message?: string; snapshot: { tableId: string; code: string; name: string }; joinUrl: string }; if (!response.ok) throw new Error(result.message ?? "Unable to create table");
-      onCreate({ tableId: result.snapshot.tableId, seatCount: seats, code: result.snapshot.code, tableName: result.snapshot.name, joinUrl: result.joinUrl });
+      const result = await response.json() as { message?: string; snapshot: CanonicalSnapshot; joinUrl: string }; if (!response.ok) throw new Error(result.message ?? "Unable to create table");
+      onCreate({ tableId: result.snapshot.tableId, seatCount: seats, code: result.snapshot.code, tableName: result.snapshot.name, joinUrl: result.joinUrl, snapshot: result.snapshot });
     }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Unable to create table"));
   };
   return (

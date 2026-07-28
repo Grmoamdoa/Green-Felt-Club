@@ -38,6 +38,13 @@ Last updated: 2026-07-28
 - Sites version 3 from commit `0b71f27dab6f581dd64cf16c9a17af2eefbf12ed` passed Safari retest: player `/join/7GHY` restored `AUTHENTICATED PLAYER` after reload, and host table UWBJ restored canonical `FRIDAY NIGHT`, code, Alex at seat 1 with stack 1000, and `1 of 8 joined`. Production create/join/state requests reached D1; real join URL and QR were observed. Local fresh-D1 evidence covers backdated expiry, FKs, rate-limit threshold, and concurrency races; compatibility deployment covers D1 CAS/ETag/logging. Worker logs were secret-safe with no error-level events.
 - Final local hardening also gives `sessions.token_hash` unique coverage, same-key concurrent command replay, and verifier cleanup that preserves pre-existing `.dev.vars` bytes/mode and waits for runtime termination. Three fresh-D1 matrix runs pass; the deployed mutation matrix remains pending owner authentication.
 
+## Milestone 4 complete / GREEN
+
+- The explicitly approved data-free public anonymous smoke passed at temporary access revision 2 (`GET /` 200; anonymous lookup of `ZZZZ` 404 `TABLE_NOT_FOUND`; no table/user data created); access was restored immediately at revision 3 to custom owner-only, one allowed user, no groups.
+- Terra marked M4 GREEN. Seven fresh-D1 authenticated fixtures cover four-client repeated-hand convergence/refresh, duplicate/stale and different-key CAS, physical all-in runout, winner validation/atomic side-pot settlement, invariant replay, observer resolution, and the canonical `host_resolve_actor` Check/Fold boundary.
+- Pure engine gameplay commands are now server-authoritative through the authenticated D1 adapter. Accepted gameplay writes CAS the table snapshot, projected stacks, contiguous events, and idempotency response in one batch; duplicate/stale handling is preserved, hand-local counters reconcile to global version/sequence, and invariant failures atomically pause the table.
+- The authenticated join experience now polls canonical state with ETags, lifecycle-aware cadence, visibility/focus/pageshow/online wake, and real player Fold/Check/Call actions. `npm run verify:m4` proves four isolated clients complete two repeated hands with convergence and host-only physical-street confirmation.
+
 ## Explicitly deferred
 
 - Public deployment/access testing only. The private Sites compatibility probe is deployed and its required deployed behavior is proven.
@@ -48,8 +55,8 @@ Last updated: 2026-07-28
 
 ## Next work
 
-1. Obtain explicit user approval immediately before the minimal data-free public anonymous-access smoke test required to begin Milestone 4.
-2. Run the approved smoke test; continue into Milestone 4 only if the intended anonymous join architecture is compatible.
+1. Push this revision, save a new owner-only Sites version, and deploy only with explicit release authorization.
+2. Begin Milestone 5 host recovery/game management. Real-device and game-night final testing remain user-dependent.
 
 ## Resolved decisions
 

@@ -331,7 +331,7 @@ test("malformed pending winners reject atomically before settlement payout", () 
     const state = showdownState(folded); state.pendingWinners = pendingFactory(); const before = structuredClone(state);
     const result = transition(state, { playerId: "host", role: "host" }, { type: "confirm_settlement" });
     assert.equal(result.ok, false, label);
-    assert.equal(result.code, "INVARIANT_FAILED", label);
+    assert.equal(result.code, label === "missing" ? "INVALID_TRANSITION" : "INVARIANT_FAILED", label);
     assert.deepEqual(state, before, label);
   }
   const missingReturn = showdownState();

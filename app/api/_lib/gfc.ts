@@ -65,8 +65,23 @@ export async function players(tableId: string) { return db().prepare("SELECT pla
 export async function snapshot(table: TableRow, session: Session | null, playerRows?: Record<string, unknown>[], eventRowsOverride?: Record<string, unknown>[]) {
   const list = (playerRows ?? (await players(table.table_id)).results).map((p) => ({ playerId: p.player_id, seat: p.seat_number, name: p.display_name, role: p.role, status: p.status, stack: p.stack }));
   const base = JSON.parse(String(table.snapshot_json ?? "{}"));
+  const hand = base.hand ?? null;
+  const viewerPlayer = session?.player_id ? list.find((player) => player.playerId === session.player_id) : null;
+  const isCurrentViewer = Boolean(hand && viewerPlayer && viewerPlayer.seat !== null && viewerPlayer.seat === hand.actionSeat && viewerPlayer.status === "active");
+  const playerActions = isCurrentViewer ? (Array.isArray(base.legalActions) ? base.legalActions : []) : [];
+  const hostActions: string[] = [];
+  if (session?.role === "host") {
+    if (["lobby_open", "lobby_locked"].includes(table.status)) hostActions.push(table.status === "lobby_open" ? "lock_lobby" : "unlock_lobby");
+    if (table.status === "lobby_open" || table.status === "lobby_locked") hostActions.push("start_game");
+    if (table.status === "playing") {
+      if (!hand || hand.street === "settled") hostActions.push("start_hand");
+      if (hand?.awaitingStreetConfirmation) hostActions.push(`confirm_${hand.awaitingStreetConfirmation}`);
+      if (hand?.street === "showdown") { hostActions.push("select_pot_winners"); if (hand.pots?.every((pot: { id: string }) => Object.prototype.hasOwnProperty.call(hand.pendingWinners ?? {}, pot.id))) hostActions.push("confirm_settlement"); }
+      if (hand?.actionSeat !== null && hand?.actionSeat !== undefined) hostActions.push("host_resolve_actor");
+    }
+  }
   const eventRows = eventRowsOverride ?? (await db().prepare("SELECT sequence, state_version, type, actor_player_id, affected_player_id, payload_json, created_at FROM events WHERE table_id = ? ORDER BY sequence DESC LIMIT 20").bind(table.table_id).all<Record<string, unknown>>()).results.reverse();
-  return { schemaVersion: 1, tableId: table.table_id, code: table.code, name: table.name, status: table.status, version: table.state_version, seatCount: table.seat_count, settings: { startingStack: table.starting_stack, smallBlind: table.small_blind, bigBlind: table.big_blind }, viewer: { sessionId: session?.session_id ?? "", role: session?.role ?? "player", playerId: session?.player_id ?? null, csrfToken: session?.csrf_token ?? "" }, players: list, hand: base.hand ?? null, legalActions: base.legalActions ?? [], recentEvents: eventRows.map((e) => ({ sequence: e.sequence, stateVersion: e.state_version, type: e.type, actorPlayerId: e.actor_player_id, affectedPlayerId: e.affected_player_id, payload: JSON.parse(String(e.payload_json)), createdAt: e.created_at })), createdAt: table.created_at, updatedAt: table.updated_at, expiresAt: table.expires_at };
+  return { schemaVersion: 1, tableId: table.table_id, code: table.code, name: table.name, status: table.status, version: table.state_version, seatCount: table.seat_count, settings: { startingStack: table.starting_stack, smallBlind: table.small_blind, bigBlind: table.big_blind }, viewer: { sessionId: session?.session_id ?? "", role: session?.role ?? "player", playerId: session?.player_id ?? null, csrfToken: session?.csrf_token ?? "" }, players: list, hand, legalActions: [...playerActions, ...hostActions], recentEvents: eventRows.map((e) => ({ sequence: e.sequence, stateVersion: e.state_version, type: e.type, actorPlayerId: e.actor_player_id, affectedPlayerId: e.affected_player_id, payload: JSON.parse(String(e.payload_json)), createdAt: e.created_at })), createdAt: table.created_at, updatedAt: table.updated_at, expiresAt: table.expires_at };
 }
 export function etag(version: number) { return `"v${version}"`; }
 export function commandHash(value: unknown) { return JSON.stringify(value); }

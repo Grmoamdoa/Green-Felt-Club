@@ -22,6 +22,12 @@ Last updated: 2026-07-28
 - `npm test` (build plus 33 tests, 32 passing and 1 intentionally skipped M2 integration test), `npm run lint`, `npx tsc --noEmit`, and `git diff --check` pass. Node test execution deliberately uses `--experimental-strip-types` for the typed engine fixtures.
 - Milestone 3 is complete/GREEN; container-shape and return-identity corruption regressions are covered locally. No deployment, access change, or public smoke was performed.
 
+## Approved public smoke evidence
+
+- With explicit approval, temporary access revision 2 was public. Unauthenticated `GET /` returned 200 and unauthenticated `GET /api/tables/lookup?code=ZZZZ` returned 404 `TABLE_NOT_FOUND`.
+- The smoke created no table or user data. Access was immediately restored at revision 3 to custom owner-only, one allowed user, no groups.
+- This was a data-free compatibility smoke only; it does not authorize ongoing public access or deployment changes.
+
 ## Deployed-only assumptions still unproven
 
 - Secure host-capability storage and server-side validation for the full product (the compatibility secret proof is complete).
@@ -42,6 +48,10 @@ Every Sites deployment URL is a production deployment. Private Sites version 1 w
 - Sites version 3 from commit `0b71f27dab6f581dd64cf16c9a17af2eefbf12ed` passed Safari player and host refresh retest at https://green-felt-club-compatibility.jetbooster91.chatgpt.site. Production create/join/state requests reached D1, the real join URL/QR were observed, and Worker logs contained only secret-redacted informational events with no error-level events. Access remains custom one-owner/no-group.
 - `npm run verify:m2` is the reproducible local verification command; it owns the temporary runtime binding and fresh local D1 state, then cleans both.
 - The verifier preserves/restores any pre-existing `.dev.vars` byte-for-byte and by mode, waits for bounded runtime shutdown before D1 cleanup, and the local matrix passed three consecutive fresh-D1 runs. Production Worker logs show successful GET handling with no Worker-level errors; the blocked POST attempts did not reach the Worker.
+
+## Milestone 4 status
+
+- Milestone 4 is locally complete / Terra GREEN. Fresh-D1 `npm run verify:m4` passes seven authenticated fixtures covering four-client repeated-hand convergence/refresh, duplicate/stale and different-key CAS requests, physical all-in runout, winner validation and atomic multi-side-pot settlement, invariant replay, observer-host resolution, security boundaries, ledger coherence, and canonical `host_resolve_actor` Check/Fold enforcement. The approved public smoke already passed and access was restored owner-only. Private release is pending the exact push/save/deploy sequence; do not change access.
 
 ## Exact private deployment gate
 
