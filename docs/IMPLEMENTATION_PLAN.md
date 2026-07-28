@@ -24,14 +24,14 @@ Last updated: 2026-07-28
 - Added automated tests preventing documentation concept PNG references across deployable app, Worker, build, database, public, and root configuration surfaces; the preserved `docs/planning/` archive is intentionally excluded.
 - Added focused Node tests for pure seat projection and lobby-state helpers, and ignored `*.tsbuildinfo` metadata.
 
-## Milestone 2 refresh release (Sites version 3; Safari retest pending)
+## Milestone 2 complete; Milestone 3 ready
 
 - Added explicit migration `drizzle/0001_milestone_2.sql` for tables, players, sessions, idempotency, events, and rate limits; the compatibility probe remains solely in `drizzle/0000_eminent_frank_castle.sql`.
 - Added server-authoritative create, metadata lookup, join/lowest-seat claim, state polling/ETag, and dynamic join URL routes.
 - Added opaque table-scoped cookies, hashed tokens and CSRF material, same-origin mutation checks, expiry-on-access, fixed-window lookup/join limiting, role checks, CAS version checks, lobby commands, event records, and idempotent command replay.
 - The compact API matrix uses eight isolated jars and proves create/replay/mismatch, deterministic joins, refresh restoration, ETag `304`, role enforcement, lock/unlock, rename/leave, stale and duplicate commands, final-seat race artifact exclusion, host recovery, expiry-on-access, real join URLs, and limiter threshold/`Retry-After`.
 - Added `npm run verify:m2`, which creates a fresh local D1 path, injects a temporary ignored runtime binding, starts the local runtime, runs the matrix with `GFC_BASE_URL`, and cleans the binding/runtime state. The real `/join/:code` receiver now performs lookup, join, cookie receipt, and authenticated lowest-seat confirmation.
-- Terra approved and released the focused Safari refresh patch as Sites version 3 from commit `0b71f27dab6f581dd64cf16c9a17af2eefbf12ed`. The join receiver restores through lookup plus authenticated state polling; the host root stores only `{tableId, code}` metadata and restores from the canonical host snapshot. Local build, lint, TypeScript, Drizzle, existing invariants, and fresh-D1 matrix pass; Safari retest is pending.
+- Sites version 3 from commit `0b71f27dab6f581dd64cf16c9a17af2eefbf12ed` passed Safari retest: player `/join/7GHY` restored `AUTHENTICATED PLAYER` after reload, and host table UWBJ restored canonical `FRIDAY NIGHT`, code, Alex at seat 1 with stack 1000, and `1 of 8 joined`. Production create/join/state requests reached D1; real join URL and QR were observed. Local fresh-D1 evidence covers backdated expiry, FKs, rate-limit threshold, and concurrency races; compatibility deployment covers D1 CAS/ETag/logging. Worker logs were secret-safe with no error-level events.
 - Final local hardening also gives `sessions.token_hash` unique coverage, same-key concurrent command replay, and verifier cleanup that preserves pre-existing `.dev.vars` bytes/mode and waits for runtime termination. Three fresh-D1 matrix runs pass; the deployed mutation matrix remains pending owner authentication.
 
 ## Explicitly deferred
@@ -44,7 +44,7 @@ Last updated: 2026-07-28
 
 ## Next work
 
-1. Complete Safari retest of deployed version 3; preserve custom owner-only access and do not run public smoke or start M3.
+1. Begin Milestone 3's pure rules-engine work; preserve custom owner-only access and do not run public smoke before its explicit approval boundary.
 2. Apply targeted review fixes, if any, and rerun the local gate; keep private access unchanged and do not run a public smoke test.
 4. Implement and validate the pure rules engine as Milestone 3 after Milestone 2 passes.
 5. Request explicit approval for the minimal data-free public anonymous-access smoke test before Milestone 4.
