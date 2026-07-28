@@ -18,21 +18,17 @@ Last updated: 2026-07-28
 
 ## Deployed-only assumptions still unproven
 
-- D1 transactional behavior for version-checked mutations.
-- Cookie or token session persistence across refresh and deployed browser contexts.
-- Secure host-capability storage and server-side validation.
-- Versioned polling, conditional requests, stale-command handling, and practical multi-phone request volume.
-- Runtime duration, logging, data retention, and table-expiry limits.
-- Public sharing, workspace access, and owner account settings needed for the intended join flow.
-- Availability, reliability, and operational fit of any push or streaming mechanism; polling remains the baseline until proven.
+- Secure host-capability storage and server-side validation for the full product (the compatibility secret proof is complete).
+- Practical multi-phone request volume, retention, expiry, and full-product command behavior.
+- Public sharing and anonymous join behavior; a public smoke deployment remains explicitly prohibited until immediately before Milestone 4.
+- Availability and operational fit of push/streaming; polling remains the baseline.
 
 ## Deployment status
 
-Every Sites deployment URL is a production deployment. An owner-only Sites project now exists, with custom access limited to one allowed user and no groups. Read-only inspection reports that `public` is an available access mode; access was not changed and no public smoke test was run. The local source declares the logical `DB` binding only; no concrete D1 resource, runtime secret, saved version, deployment, URL, or Worker log exists. The supplied source remote failed DNS resolution before the initial revision could be pushed. One bounded recovery obtained a fresh write credential, returned no A or AAAA record for the remote hostname from the system/bounded DNS checks, and reproduced the authenticated `Could not resolve host` failure, so the deployment flow remains blocked before packaging.
+Every Sites deployment URL is a production deployment. Private Sites version 1 was saved from `f25866a` and deployed owner-only. The project remains custom access with one allowed user and no groups; read-only inspection shows `public` is available, but access was not changed and no public smoke test ran. The project has its logical `DB` binding and a secret `COMPATIBILITY_PROBE_SECRET` (stored as a secret and never returned in plaintext). A temporary per-command `http.curloptResolve` override restored only the source push; it was not persisted. The private deployment exposes the expected runtime origin.
 
 ## Exact private deployment gate
 
-1. Restore DNS reachability to the supplied private Sites source remote and push the unchanged initial revision; do not create another project or change access.
-2. Configure its `DB` binding and secret `COMPATIBILITY_PROBE_SECRET`, package the committed source plus migration, save a version, and deploy it owner-only.
-3. Privately verify migration application, one successful and one stale CAS, cookie survival through refresh, secret-presence response with no leakage, structured Worker logs, ETag/304, and a QR that resolves to the deployed origin.
-4. Read and record the existing access policy's public-anonymous capability without changing it. Stop and revise the architecture if D1 CAS, cookie restoration, or intended access behavior fails.
+1. Compatibility proof completed privately: migration-backed session start returned 201; the cookie was Secure/HttpOnly/SameSite=Lax and path-scoped; a refresh returned 200; CAS returned 200 then stale 409; `If-None-Match: "v1"` returned 304 with private/no-store; secret presence was `true` without value disclosure; and Worker logs contained session, poll, CAS success, and stale-CAS events.
+2. The probe URL matched the deployed runtime origin, and the exact deployed client source derives its QR join URL from that origin after hydration.
+3. Keep access unchanged. Begin Milestone 2; do not run a public smoke test before the explicit Milestone 4 approval boundary.

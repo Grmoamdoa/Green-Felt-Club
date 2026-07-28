@@ -21,13 +21,12 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestone 1 static prototype is complete locally. The isolated compatibility probe has an explicit D1 migration, version-checked batch write route, opaque Secure/HttpOnly cookie restoration path, constant-time hash comparison, safe runtime-secret presence proof, structured logs, ETag/304 polling, and a runtime-origin QR. `npm test` (11 passing), `npm run lint`, and `npx tsc --noEmit` pass. The initial source revision and an owner-only Sites project were created, but the supplied source remote still fails DNS resolution: a fresh credential, bounded A/AAAA lookup, and authenticated retry all failed before transfer. No concrete D1 resource, saved version, deployment, or deployed D1/session behavior exists.
+Milestone 1 static prototype and the compatibility gate are complete. Private Sites version 1 is deployed owner-only from the committed source. Authenticated deployed checks proved migration-backed state, Secure/HttpOnly/SameSite cookie restoration, secret availability without disclosure, D1 batch CAS success plus stale rejection, ETag/304 polling, runtime-origin probe compatibility, and structured Worker logging. `npm test` (11 passing), `npm run lint`, and `npx tsc --noEmit` remain green. The public mode is available but access remains custom with one allowed user and no groups; no public smoke test was run.
 
 ## Next actions
 
-1. Restore reachability to the supplied private Sites source remote, then push the existing initial revision and configure its `DB` binding and `COMPATIBILITY_PROBE_SECRET`.
-2. Run and record deployed migration, CAS, refresh-cookie, secret-presence, logging, ETag/304, QR/runtime, version, and access checks. Inspect whether public anonymous sharing is available, but do not change access or run a public smoke test.
-3. If the gate is green, implement and validate Milestone 2, then Milestone 3.
+1. Implement and validate Milestone 2 integration coverage against the private deployed architecture.
+2. Implement and validate Milestone 3's pure rules engine after Milestone 2 passes.
 4. Request explicit approval for a minimal data-free public anonymous-access smoke test immediately before Milestone 4.
 5. If approved and green, implement Milestone 4 and its four-client repeated-hand acceptance flow.
 6. Keep real portrait-phone review outstanding until it is performed on physical devices.
@@ -56,3 +55,4 @@ Milestone 1 static prototype is complete locally. The isolated compatibility pro
 - 2026-07-28: Completed the documentation-only Milestones 2–4 master plan, resolved all supplied product decisions, froze API/data/session/polling/rules contracts, and handed the private compatibility deployment to the future implementer as the first gate.
 - 2026-07-28: Implemented the isolated local compatibility probe and generated `drizzle/0000_eminent_frank_castle.sql`. Local build/test/lint/type/diff checks pass. Deployment and access verification are blocked until the master task authorizes the required commit/push; no public access was enabled or tested.
 - 2026-07-28: Corrected the compatibility record's logical-versus-concrete D1 wording and added constant-time session-hash comparison. Created the initial source revision and private Sites project; the supplied source remote could not resolve via DNS, so no push, secret configuration, version, D1 resource, or deployment was attempted. Read-only access inspection found custom owner-only access (one allowed user, no groups) and that public mode is available; access was not changed. One bounded recovery used a fresh source credential, confirmed no A/AAAA response for the remote host, and reproduced the authenticated push DNS failure.
+- 2026-07-28: Used a one-command DNS override only for the provided source host, pushed the blocker-record revision, configured a secret in Sites, packaged/saved private version 1, and deployed owner-only. Deployed session, CAS, conditional-poll, secret-presence, runtime-origin, and logging checks passed. Public access remained unchanged and no public smoke test ran.

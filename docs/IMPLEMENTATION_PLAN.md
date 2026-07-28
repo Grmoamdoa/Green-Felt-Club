@@ -26,7 +26,7 @@ Last updated: 2026-07-28
 
 ## Explicitly deferred
 
-- Private Sites compatibility deployment and all public deployment/access testing. The local probe implementation exists, but its deployed behavior remains unproven.
+- Public deployment/access testing only. The private Sites compatibility probe is deployed and its required deployed behavior is proven.
 - D1, sessions, polling, real sharing, and concurrent seat claims.
 - Server-authoritative commands and the poker rules engine.
 - Deployed Sites compatibility validation, including server routes, D1, browser sessions, polling, and deployment workflow.
@@ -34,9 +34,8 @@ Last updated: 2026-07-28
 
 ## Next work
 
-1. Restore DNS reachability to the private Sites source remote (a fresh credential and bounded A/AAAA lookup still found no remote-host address), push the unchanged initial revision, then privately deploy the compatibility probe with `DB` and `COMPATIBILITY_PROBE_SECRET` configured by Sites.
-2. Record deployed D1 transaction, cookie restoration, secrets, logs, polling/ETag, QR, deployment/version, and access findings in `docs/SITES_COMPATIBILITY.md`; do not alter access or run a public smoke test.
-3. Continue into Milestone 2 only if the compatibility gate is green.
+1. Continue into Milestone 2 now that the private compatibility gate is green.
+2. Keep private access unchanged and record any later deployment evidence in `docs/SITES_COMPATIBILITY.md`; do not run a public smoke test.
 4. Implement and validate the pure rules engine as Milestone 3 after Milestone 2 passes.
 5. Request explicit approval for the minimal data-free public anonymous-access smoke test before Milestone 4.
 6. Continue into Milestone 4 only after that approved smoke test proves the intended anonymous join architecture.
