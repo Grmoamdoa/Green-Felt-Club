@@ -12,7 +12,7 @@ Last updated: 2026-07-28
 
 ## Owner-run final acceptance
 
-Private Sites version 5 is deployed at https://green-felt-club-compatibility.jetbooster91.chatgpt.site with custom owner-only access. The complete automated regression gate passed immediately before deployment, and no recent error-level Worker events were present afterward.
+Private Sites version 6 is deployed at https://green-felt-club-compatibility.jetbooster91.chatgpt.site with custom owner-only access. It includes the Safari host-session restoration fix; the same stored host session was reloaded and remained rendered without new console errors. The automated regression and focused hotfix gates are green.
 
 Use six portrait phones across the intended Safari/Chrome mix on the private deployment. Complete one normal game-night session of at least 50 hands, including one side pot, split pot, all-in physical runout, refresh during a turn, background/wake, pause/resume, undo, correction preview, top-up approval, sit-out/return, cancelled hand, host recovery, and final summary.
 

@@ -36,7 +36,7 @@ Last updated: 2026-07-28
 
 ## Deployment status
 
-Every Sites deployment URL is a production deployment. Private Sites version 5 was saved from `41e0078fe692300da1754a962f34d5fade91cf17` and deployed owner-only after the complete local regression gate passed. The project remains custom access revision 3 with one allowed user and no groups. The project has its logical `DB` binding and secret runtime binding; secret values are never returned or logged. The current private deployment exposes the expected runtime origin, and post-deployment inspection found no recent error-level Worker events.
+Every Sites deployment URL is a production deployment. Private Sites version 6 was saved from `c4daa09f23c6c206258754171ef14e0936da6fe0` and deployed owner-only after the Safari restoration hotfix passed build, focused tests, lint, TypeScript, and Milestone 4–5 API gates. The same stored Safari host session restored successfully with no new console errors. The project remains custom access revision 3 with one allowed user and no groups. The project has its logical `DB` binding and secret runtime binding; secret values are never returned or logged.
 
 ## Milestone 2 local evidence
 

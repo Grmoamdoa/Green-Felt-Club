@@ -21,12 +21,11 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete and deployed in private Sites version 5 from commit `41e0078fe692300da1754a962f34d5fade91cf17`. The complete regression gate passed before deployment, including the six-client/50-hand convergence, conservation, and conditional-poll fixture. Access remains custom owner-only with one allowed user and no groups, and post-deployment inspection found no recent error-level Worker events. The remaining M6 work is the owner’s physical portrait-phone/game-night acceptance.
+Milestones 2–5 and the Milestone 6 automated gate are complete. The Safari restoration hotfix is deployed in private Sites version 6 from commit `c4daa09f23c6c206258754171ef14e0936da6fe0`; the same restored host session remained rendered after reload with no new console errors. Access remains custom owner-only with one allowed user and no groups. The remaining M6 work is the owner’s physical portrait-phone/game-night acceptance.
 
 ## Next actions
 
-1. Deploy and Safari-retest the validated host-session restoration hotfix without changing owner-only access.
-2. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
+1. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance. This is the only remaining milestone gate.
 
 ## Resolved product decisions
 
@@ -74,3 +73,4 @@ Milestones 2–5 and the Milestone 6 automated gate are complete and deployed in
 - 2026-07-28: Completed automatable Milestone 6 hardening: seven-day ended-table deletion on access, secret-safe command analytics, error-level invariant reporting, recovery UI, and a fresh-D1 six-client/50-hand convergence/conservation/conditional-poll fixture. Real-device and game-night acceptance remain owner-dependent per `docs/BETA_ACCEPTANCE.md`.
 - 2026-07-28: Re-ran the complete regression gate successfully and deployed commit `41e0078fe692300da1754a962f34d5fade91cf17` as private Sites version 5. Access remained custom owner-only with one allowed user and no groups; no recent error-level Worker events were present. Only the owner physical phone/game-night acceptance remains.
 - 2026-07-28: Diagnosed the Safari blank-screen incident as a client render crash when delayed host restoration returned a valid `playing` snapshot with no active hand. Added a null-safe canonical betting-bound calculation and focused regression; build, 34 focused tests, lint, TypeScript, Milestone 4, and Milestone 5 gates pass. Private hotfix deployment and Safari retest are next.
+- 2026-07-28: Deployed the restoration fix as private Sites version 6 from `c4daa09f23c6c206258754171ef14e0936da6fe0`. Cleared the Safari console, reloaded the same stored host session, waited through restoration, and confirmed the canonical between-hand screen remained interactive with Start Hand available and no new console errors.
