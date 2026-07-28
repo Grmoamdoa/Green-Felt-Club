@@ -54,7 +54,16 @@ Last updated: 2026-07-28
 
 ## Next work
 
-1. The owner performs the real-device/game-night checklist in `docs/BETA_ACCEPTANCE.md` and gives final acceptance. This is the only remaining milestone gate.
+1. Deploy and Safari-retest the restored join-link and dismissible-notice fix without changing owner-only access.
+2. Decide whether to change Sites access from owner-only to public so other players can use join links without an account allowlist.
+3. The owner performs the real-device/game-night checklist in `docs/BETA_ACCEPTANCE.md` and gives final acceptance.
+
+## Share-link and notice fix
+
+- Restored and recovered host sessions now rebuild the absolute `/join/CODE` URL, restoring both the QR code and clipboard action.
+- The button is labeled `Copy join link`, is disabled until a URL exists, and reports clipboard failure instead of claiming success.
+- Copy confirmations dismiss automatically after three seconds, include an accessible manual dismiss button, and appear at the top of the viewport so they do not cover Start Game.
+- The deployment remains owner-only; this fix does not authorize or perform an access-policy change.
 
 ## Safari restoration hotfix
 

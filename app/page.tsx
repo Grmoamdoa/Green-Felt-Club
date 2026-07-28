@@ -3,7 +3,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
-import { connectionStates, gameplayStates, getCanonicalMinTarget, getGameplayStateDetails, getLobbyStateDetails, lobbyStates, projectTableSeats } from "./table-state.mjs";
+import { connectionStates, gameplayStates, getCanonicalMinTarget, getGameplayStateDetails, getLobbyStateDetails, getTableJoinUrl, lobbyStates, projectTableSeats } from "./table-state.mjs";
 
 type Screen = "start" | "create" | "hostLobby" | "playerLobby" | "gameplay";
 type Role = "host" | "player";
@@ -196,6 +196,16 @@ export default function Home() {
   const [joinUrl, setJoinUrl] = useState("");
   const [recoveryCapability, setRecoveryCapability] = useState("");
   const [canonicalHostSnapshot, setCanonicalHostSnapshot] = useState<CanonicalSnapshot | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showTransientNotice = (message: string) => {
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    setNotice(message);
+    noticeTimer.current = setTimeout(() => { setNotice(""); noticeTimer.current = null; }, 3000);
+  };
+  const dismissNotice = () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); noticeTimer.current = null; setNotice(""); };
+
+  useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("gfc_host_lobby");
@@ -207,7 +217,7 @@ export default function Home() {
         const result = await response.json() as { snapshot?: CanonicalSnapshot; code?: string };
         if (response.ok && result.snapshot?.viewer.role === "host") {
           const restored = result.snapshot;
-          setCanonicalHostSnapshot(restored); setTableSeatCount(restored.seatCount); setTableCode(restored.code); setTableName(restored.name); setRole("host"); setScreen(["playing", "paused", "paused_invariant", "ended"].includes(restored.status) ? "gameplay" : "hostLobby");
+          setCanonicalHostSnapshot(restored); setTableSeatCount(restored.seatCount); setTableCode(restored.code); setTableName(restored.name); setJoinUrl(getTableJoinUrl(window.location.origin, restored.code)); setRole("host"); setScreen(["playing", "paused", "paused_invariant", "ended"].includes(restored.status) ? "gameplay" : "hostLobby");
         } else if (response.status === 401 || response.status === 404 || result.snapshot?.status === "expired") {
           window.localStorage.removeItem("gfc_host_lobby");
           setNotice(result.snapshot?.status === "expired" ? "This table has expired." : "Your host session is no longer available.");
@@ -299,9 +309,9 @@ export default function Home() {
           <button className="text-button" onClick={() => setNotice("Physical cards stay on the table. Green Felt Club tracks valueless game counters only.")}>How it works</button>
           <HostRecovery onRecovered={({ snapshot, recoveryCapability: rotated }) => {
             window.localStorage.setItem("gfc_host_lobby", JSON.stringify({ tableId: snapshot.tableId, code: snapshot.code }));
-            setCanonicalHostSnapshot(snapshot); setTableSeatCount(snapshot.seatCount); setTableCode(snapshot.code); setTableName(snapshot.name); setRecoveryCapability(rotated); setRole("host"); setScreen(["playing", "paused", "paused_invariant", "ended"].includes(snapshot.status) ? "gameplay" : "hostLobby");
+            setCanonicalHostSnapshot(snapshot); setTableSeatCount(snapshot.seatCount); setTableCode(snapshot.code); setTableName(snapshot.name); setJoinUrl(getTableJoinUrl(window.location.origin, snapshot.code)); setRecoveryCapability(rotated); setRole("host"); setScreen(["playing", "paused", "paused_invariant", "ended"].includes(snapshot.status) ? "gameplay" : "hostLobby");
           }} />
-          {notice && <p className="toast" role="status">{notice}</p>}
+          {notice && <NoticeToast notice={notice} dismiss={dismissNotice} />}
         </div>
       </main>
     );
@@ -322,9 +332,9 @@ export default function Home() {
           <Frame className="share-card">
             <div><span className="eyebrow">Table code</span><strong className="table-code">{tableCode}</strong><small>Join link expires with this table</small></div>
             {joinUrl && <QRCodeSVG value={joinUrl} size={82} bgColor="#f7ead0" fgColor="#063326" level="M" includeMargin aria-label={`QR code for ${tableName} table`} />}
-            <button className="button button--small" onClick={() => { void navigator.clipboard?.writeText(joinUrl); setNotice("Join link copied."); }}>Share link</button>
+            <button className="button button--small" disabled={!joinUrl} onClick={() => { void navigator.clipboard.writeText(joinUrl).then(() => showTransientNotice("Join link copied.")).catch(() => setNotice("Unable to copy the join link. Try again from a secure browser tab.")); }}>Copy join link</button>
           </Frame>
-          {recoveryCapability && <Frame className="waiting-card"><span className="eyebrow">Private host recovery key · shown once</span><p className="recovery-key">{recoveryCapability}</p><button className="button button--small" onClick={() => { void navigator.clipboard?.writeText(recoveryCapability); setNotice("Recovery key copied. Store it privately."); }}>Copy recovery key</button></Frame>}
+          {recoveryCapability && <Frame className="waiting-card"><span className="eyebrow">Private host recovery key · shown once</span><p className="recovery-key">{recoveryCapability}</p><button className="button button--small" onClick={() => { void navigator.clipboard.writeText(recoveryCapability).then(() => showTransientNotice("Recovery key copied. Store it privately.")).catch(() => setNotice("Unable to copy the recovery key.")); }}>Copy recovery key</button></Frame>}
           <SeatMap players={hostLobbyPlayers} mode="lobby" seatCount={tableSeatCount} compact />
           <p className="map-caption"><strong>{hostJoinedCount} of {tableSeatCount} joined</strong> · Host anchored at six o&apos;clock</p>
           <div className="two-up">
@@ -332,7 +342,7 @@ export default function Home() {
             <button className="button button--secondary" onClick={() => setNotice("Settings are editable before the first hand in production.")}>Edit settings</button>
           </div>
           <button className="button button--primary button--full" onClick={() => { void sendCanonicalCommand("start_game").then(() => { setRole("host"); setScreen("gameplay"); }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Unable to start game.")); }}>Start game</button>
-          {notice && <p className="toast" role="status">{notice}</p>}
+          {notice && <NoticeToast notice={notice} dismiss={dismissNotice} />}
         </div>
       </main>
     );
@@ -406,7 +416,7 @@ export default function Home() {
       </div>
       <button className="prototype-toggle" onClick={() => setDemoOpen(!demoOpen)} aria-expanded={demoOpen}>Prototype state {demoOpen ? "−" : "+"}</button>
       {demoOpen && <DemoControls role={role} setRole={setRole} handState={handState} setHandState={setHandState} connection={connection} setConnection={setConnection} seatCount={tableSeatCount} onSeatCountChange={setTableSeatCount} />}
-      {notice && <p className="toast">{notice}</p>}
+      {notice && <NoticeToast notice={notice} dismiss={dismissNotice} />}
     </main>
     {historyOpen && <HistoryPanel history={history} close={() => setHistoryOpen(false)} />}
     {controlsOpen && <HostControls close={() => setControlsOpen(false)} paused={handState === "paused"} onPause={() => { setHandState(handState === "paused" ? "waiting" : "paused"); setRecentAction(handState === "paused" ? "Table resumed by Alex" : "Table paused by Alex"); }} />}
@@ -451,8 +461,12 @@ function CanonicalGameplay({ snapshot, onCommand, onBack, notice, setNotice }: {
       {legal.has("set_dealer") && <div className="two-up"><label className="field-label">Dealer seat<input type="number" min="1" max={snapshot.seatCount} value={dealerSeat} onChange={(event) => setDealerSeat(event.target.value)} /></label><button className="button button--secondary" onClick={() => run("set_dealer", { seat: Number(dealerSeat) })}>Move dealer</button></div>}
       <div className="danger-group">{legal.has("rotate_host_recovery") && <button onClick={() => confirmRun("rotate_host_recovery", "Rotate the private recovery key? The previous key will stop working.")}>Rotate recovery key</button>}{legal.has("end_game") && <button onClick={() => confirmRun("end_game", "End this game and lock the final counter summary?")}>End game</button>}</div>
     </Frame></Modal>}
-    {notice && <p className="toast" role="status">{notice}</p>}
+    {notice && <NoticeToast notice={notice} dismiss={() => setNotice("")} />}
   </main>;
+}
+
+function NoticeToast({ notice, dismiss }: { notice: string; dismiss: () => void }) {
+  return <div className="toast" role="status"><span>{notice}</span><button type="button" onClick={dismiss} aria-label="Dismiss notification">×</button></div>;
 }
 
 function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (created: { tableId: string; seatCount: number; code: string; tableName: string; joinUrl: string; recoveryCapability: string; snapshot: CanonicalSnapshot }) => void }) {

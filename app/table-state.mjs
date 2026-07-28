@@ -195,3 +195,8 @@ export function getCanonicalMinTarget(hand, legalActions, bigBlind) {
   if (legalActions.includes("raise_to")) return hand.currentBet + hand.lastFullRaiseIncrement;
   return hand.currentBet === 0 ? bigBlind : hand.currentBet + hand.lastFullRaiseIncrement;
 }
+
+export function getTableJoinUrl(origin, code) {
+  if (!origin || !code) return "";
+  return new URL(`/join/${encodeURIComponent(code)}`, origin).toString();
+}

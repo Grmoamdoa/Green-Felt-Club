@@ -25,7 +25,9 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The Safari res
 
 ## Next actions
 
-1. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance. This is the only remaining milestone gate.
+1. Deploy and Safari-retest the restored join-link and dismissible-notice fix without changing owner-only access.
+2. Decide whether other players should be allowed through a public Sites access policy; currently only the owner account can open shared links.
+3. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -74,3 +76,4 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The Safari res
 - 2026-07-28: Re-ran the complete regression gate successfully and deployed commit `41e0078fe692300da1754a962f34d5fade91cf17` as private Sites version 5. Access remained custom owner-only with one allowed user and no groups; no recent error-level Worker events were present. Only the owner physical phone/game-night acceptance remains.
 - 2026-07-28: Diagnosed the Safari blank-screen incident as a client render crash when delayed host restoration returned a valid `playing` snapshot with no active hand. Added a null-safe canonical betting-bound calculation and focused regression; build, 34 focused tests, lint, TypeScript, Milestone 4, and Milestone 5 gates pass. Private hotfix deployment and Safari retest are next.
 - 2026-07-28: Deployed the restoration fix as private Sites version 6 from `c4daa09f23c6c206258754171ef14e0936da6fe0`. Cleared the Safari console, reloaded the same stored host session, waited through restoration, and confirmed the canonical between-hand screen remained interactive with Start Hand available and no new console errors.
+- 2026-07-28: Fixed restored/recovered join-link reconstruction, clipboard error reporting, and blocking notices. Copy confirmations now auto-dismiss after three seconds, can be dismissed manually, and render above gameplay controls. Access remains owner-only pending an explicit owner decision.

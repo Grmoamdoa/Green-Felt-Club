@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { connectionStates, gameplayStates, getCanonicalMinTarget, getGameplayStateDetails, getLobbyStateDetails, projectSeat, projectTableSeats, seatSlotsByCount } from "../app/table-state.mjs";
+import { connectionStates, gameplayStates, getCanonicalMinTarget, getGameplayStateDetails, getLobbyStateDetails, getTableJoinUrl, projectSeat, projectTableSeats, seatSlotsByCount } from "../app/table-state.mjs";
 import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "../app/polling.ts";
 
 test("poll schedule backs off with bounded jitter and wake listeners deduplicate", () => {
@@ -77,4 +77,9 @@ test("restored canonical tables without an active hand keep safe betting bounds"
   assert.equal(getCanonicalMinTarget(null, ["start_hand", "pause_game"], 20), 20);
   assert.equal(getCanonicalMinTarget({ currentBet: 0, lastFullRaiseIncrement: 20 }, ["bet_to"], 20), 20);
   assert.equal(getCanonicalMinTarget({ currentBet: 40, lastFullRaiseIncrement: 20 }, ["raise_to"], 20), 60);
+});
+
+test("restored tables rebuild the canonical shareable join URL", () => {
+  assert.equal(getTableJoinUrl("https://green.example", "A7B9"), "https://green.example/join/A7B9");
+  assert.equal(getTableJoinUrl("https://green.example", ""), "");
 });
