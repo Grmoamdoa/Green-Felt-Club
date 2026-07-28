@@ -33,7 +33,7 @@ Every Sites deployment URL is a production deployment. Private Sites version 1 w
 - Local D1 migration execution succeeded against the generated `DB` binding.
 - The compact API matrix uses eight isolated cookie jars and proves create/replay/mismatch, seven joins on an eight-seat table, refresh restoration, ETag `304`, role enforcement, lock/unlock, rename/leave, stale and duplicate commands, final-seat race artifact exclusion, host recovery, expiry-on-access, real join URLs, and limiter threshold/`Retry-After`.
 - `npm run build`, `npm run lint`, `npx tsc --noEmit`, and all existing invariants pass.
-- Terra approved the focused refresh patch. Version 3 is being released owner-only at https://green-felt-club-compatibility.jetbooster91.chatgpt.site with custom one-owner/no-group access unchanged; the next required evidence is Safari player and host refresh retest.
+- Terra approved and released the focused refresh patch as Sites version 3 from commit `0b71f27dab6f581dd64cf16c9a17af2eefbf12ed` at https://green-felt-club-compatibility.jetbooster91.chatgpt.site with custom one-owner/no-group access unchanged; the next required evidence is Safari player and host refresh retest.
 - `npm run verify:m2` is the reproducible local verification command; it owns the temporary runtime binding and fresh local D1 state, then cleans both.
 - The verifier preserves/restores any pre-existing `.dev.vars` byte-for-byte and by mode, waits for bounded runtime shutdown before D1 cleanup, and the local matrix passed three consecutive fresh-D1 runs. Production Worker logs show successful GET handling with no Worker-level errors; the blocked POST attempts did not reach the Worker.
 
