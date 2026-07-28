@@ -45,18 +45,17 @@ Last updated: 2026-07-28
 - Pure engine gameplay commands are now server-authoritative through the authenticated D1 adapter. Accepted gameplay writes CAS the table snapshot, projected stacks, contiguous events, and idempotency response in one batch; duplicate/stale handling is preserved, hand-local counters reconcile to global version/sequence, and invariant failures atomically pause the table.
 - The authenticated join experience now polls canonical state with ETags, lifecycle-aware cadence, visibility/focus/pageshow/online wake, and real player Fold/Check/Call actions. `npm run verify:m4` proves four isolated clients complete two repeated hands with convergence and host-only physical-street confirmation.
 
-## Explicitly deferred
+## Milestone 5 complete; Milestone 6 automated gate complete
 
-- Public deployment/access testing only. The private Sites compatibility probe is deployed and its required deployed behavior is proven.
-- Full poker gameplay UI, API wiring, and Milestone 5 features.
-- Server-authoritative gameplay commands and API wiring.
-- Deployed Sites compatibility validation, including server routes, D1, browser sessions, polling, and deployment workflow.
-- Real-device keyboard and safe-area validation.
+- Added canonical host controls for pause/resume, latest-safe-action undo, reviewed stack correction, requested/host-approved top-ups, sit-out/remove/return, dealer/blind changes, cancel-to-hand-start, final summary, host transfer, private recovery-key rotation, and paused-session recovery.
+- Every accepted management mutation uses the existing host/session boundary, expected-version CAS, idempotency record, canonical snapshot/player batch, and append-only event log. Irreversible authority rotations clear the undo boundary and invalidate former recovery keys.
+- Added seven-day ended-table deletion on access, secret-safe structured operational logging, error-level invariant events, and one six-client/50-hand fresh-D1 beta fixture with convergence, conservation, and conditional-polling evidence.
+- The exact remaining acceptance work is maintained in `docs/BETA_ACCEPTANCE.md`; physical phone/game-night testing and owner approval cannot be automated.
 
 ## Next work
 
-1. Push this revision, save a new owner-only Sites version, and deploy only with explicit release authorization.
-2. Begin Milestone 5 host recovery/game management. Real-device and game-night final testing remain user-dependent.
+1. Run the complete regression gate, commit/push the reviewed revision, save and deploy a new owner-only Sites version, and verify access remains custom with one owner and no groups.
+2. The owner performs the real-device/game-night checklist in `docs/BETA_ACCEPTANCE.md` and gives final acceptance.
 
 ## Resolved decisions
 
@@ -70,7 +69,7 @@ Last updated: 2026-07-28
 - Sit-out begins next hand. Every physical street is host-confirmed.
 - Poker TDA 2024 Rule 47 governs cumulative short-all-in reopening; odd counters move clockwise from the dealer among eligible winners.
 - Player Fold is unavailable when Check is free.
-- Top-ups and ordinary latest-safe-action undo remain deferred to Milestone 5.
+- Top-ups require a player request and explicit host approval between hands; undo is limited to the latest safe reversible mutation.
 
 ## Local validation
 

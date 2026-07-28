@@ -30,14 +30,13 @@ Last updated: 2026-07-28
 
 ## Deployed-only assumptions still unproven
 
-- Secure host-capability storage and server-side validation for the full product (the compatibility secret proof is complete).
-- Practical multi-phone request volume, retention, expiry, and full-product command behavior.
-- Public sharing and anonymous join behavior; a public smoke deployment remains explicitly prohibited until immediately before Milestone 4.
-- Availability and operational fit of push/streaming; polling remains the baseline.
+- Practical physical-phone request volume and full game-night interaction remain owner-tested gates. Fresh local D1 has completed the six-client/50-hand workload.
+- Public sharing remains disabled after the approved data-free smoke; no further public access is authorized.
+- Polling remains the baseline; conditional `304`, bounded jitter/backoff, focus/wake recovery, and six-client convergence are proven locally.
 
 ## Deployment status
 
-Every Sites deployment URL is a production deployment. Private Sites version 1 was saved from `f25866a` and deployed owner-only. The project remains custom access with one allowed user and no groups; read-only inspection shows `public` is available, but access was not changed and no public smoke test ran. The project has its logical `DB` binding and a secret `COMPATIBILITY_PROBE_SECRET` (stored as a secret and never returned in plaintext). The private deployment exposes the expected runtime origin. This Milestone 2 pass made no deployment, saved-version, or access change.
+Every Sites deployment URL is a production deployment. Private Sites version 4 was saved from `51e4c00d90e8040b2c9f948005da2dca1ba03ec5` and deployed owner-only. The project remains custom access with one allowed user and no groups. The project has its logical `DB` binding and secret runtime binding; secret values are never returned or logged. The current private deployment exposes the expected runtime origin and passed a fresh host-lobby reload smoke.
 
 ## Milestone 2 local evidence
 
@@ -49,9 +48,9 @@ Every Sites deployment URL is a production deployment. Private Sites version 1 w
 - `npm run verify:m2` is the reproducible local verification command; it owns the temporary runtime binding and fresh local D1 state, then cleans both.
 - The verifier preserves/restores any pre-existing `.dev.vars` byte-for-byte and by mode, waits for bounded runtime shutdown before D1 cleanup, and the local matrix passed three consecutive fresh-D1 runs. Production Worker logs show successful GET handling with no Worker-level errors; the blocked POST attempts did not reach the Worker.
 
-## Milestone 4 status
+## Milestones 4–6 status
 
-- Milestone 4 is locally complete / Terra GREEN. Fresh-D1 `npm run verify:m4` passes seven authenticated fixtures covering four-client repeated-hand convergence/refresh, duplicate/stale and different-key CAS requests, physical all-in runout, winner validation and atomic multi-side-pot settlement, invariant replay, observer-host resolution, security boundaries, ledger coherence, and canonical `host_resolve_actor` Check/Fold enforcement. The approved public smoke already passed and access was restored owner-only. Private release is pending the exact push/save/deploy sequence; do not change access.
+- Milestone 4 is deployed privately / GREEN. Milestone 5 is locally complete with focused fresh-D1 management/recovery coverage. Milestone 6 automated hardening is complete, including six isolated clients completing 50 consecutive convergent hands without counter drift and conditional `304` polling. A new owner-only version still needs the exact push/save/deploy sequence; physical phone/game-night testing remains the owner’s final gate. Do not change access.
 
 ## Exact private deployment gate
 

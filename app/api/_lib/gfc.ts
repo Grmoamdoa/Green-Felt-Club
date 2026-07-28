@@ -41,7 +41,9 @@ export async function authenticate(request: Request, tableId: string) {
   if (!token) return null;
   const row = await db().prepare("SELECT session_id, table_id, player_id, role, csrf_hash, csrf_ciphertext FROM sessions WHERE table_id = ? AND token_hash = ? AND revoked_at IS NULL").bind(tableId, await hash(token ?? "")).first<Session>();
   if (row) {
-    const active = row.player_id ? await db().prepare("SELECT 1 FROM players WHERE player_id=? AND table_id=? AND status='active'").bind(row.player_id, tableId).first() : true;
+    // Sitting out retains the player's authenticated seat and may be returned by the
+    // host between hands. Removed/left players deliberately lose their session.
+    const active = row.player_id ? await db().prepare("SELECT 1 FROM players WHERE player_id=? AND table_id=? AND status IN ('active','sitting_out')").bind(row.player_id, tableId).first() : true;
     if (!active) return null;
     try { row.csrf_token = await unseal(row.csrf_ciphertext); } catch { return null; }
   }
@@ -58,7 +60,9 @@ export async function requireMutation(request: Request, tableId: string) {
 }
 export async function expire(tableId: string) {
   const timestamp = now();
-  await db().prepare("UPDATE tables SET status = 'expired', updated_at = ? WHERE table_id = ? AND status IN ('lobby_open','lobby_locked','playing') AND expires_at <= ?").bind(timestamp, tableId, timestamp).run();
+  await db().prepare("UPDATE tables SET status = 'expired', updated_at = ? WHERE table_id = ? AND status IN ('lobby_open','lobby_locked','playing','paused','paused_invariant') AND expires_at <= ?").bind(timestamp, tableId, timestamp).run();
+  const retentionCutoff = new Date(Date.now() - 7 * 86400000).toISOString();
+  await db().prepare("DELETE FROM tables WHERE table_id = ? AND status = 'ended' AND ended_at IS NOT NULL AND ended_at <= ?").bind(tableId, retentionCutoff).run();
 }
 export async function getTable(tableId: string) { return db().prepare("SELECT * FROM tables WHERE table_id = ?").bind(tableId).first<TableRow>(); }
 export async function players(tableId: string) { return db().prepare("SELECT player_id, seat_number, display_name, role, status, stack FROM players WHERE table_id = ? ORDER BY seat_number NULLS LAST, player_id").bind(tableId).all<Record<string, unknown>>(); }
@@ -68,7 +72,9 @@ export async function snapshot(table: TableRow, session: Session | null, playerR
   const hand = base.hand ?? null;
   const viewerPlayer = session?.player_id ? list.find((player) => player.playerId === session.player_id) : null;
   const isCurrentViewer = Boolean(hand && viewerPlayer && viewerPlayer.seat !== null && viewerPlayer.seat === hand.actionSeat && viewerPlayer.status === "active");
-  const playerActions = isCurrentViewer ? (Array.isArray(base.legalActions) ? base.legalActions : []) : [];
+  const playerActions = isCurrentViewer ? (Array.isArray(base.legalActions) ? [...base.legalActions] : []) : [];
+  const betweenHands = !hand || hand.street === "settled";
+  if (session?.player_id && betweenHands && ["playing", "paused"].includes(String(table.status))) playerActions.push("request_top_up");
   const hostActions: string[] = [];
   if (session?.role === "host") {
     if (["lobby_open", "lobby_locked"].includes(table.status)) hostActions.push(table.status === "lobby_open" ? "lock_lobby" : "unlock_lobby");
@@ -79,9 +85,20 @@ export async function snapshot(table: TableRow, session: Session | null, playerR
       if (hand?.street === "showdown") { hostActions.push("select_pot_winners"); if (hand.pots?.every((pot: { id: string }) => Object.prototype.hasOwnProperty.call(hand.pendingWinners ?? {}, pot.id))) hostActions.push("confirm_settlement"); }
       if (hand?.actionSeat !== null && hand?.actionSeat !== undefined) hostActions.push("host_resolve_actor");
     }
+    if (["playing", "paused", "paused_invariant"].includes(String(table.status))) {
+      if (table.status === "playing") hostActions.push("pause_game");
+      if (table.status === "paused") hostActions.push("resume_game");
+      if (base.admin?.undo) hostActions.push("undo_latest");
+      if (!betweenHands) hostActions.push("cancel_hand");
+      if (betweenHands) hostActions.push("correct_stack", "sit_out_player", "return_player", "remove_player", "set_dealer", "set_blinds", "transfer_host", "end_game");
+      if (betweenHands && Object.keys(base.admin?.topUpRequests ?? {}).length) hostActions.push("approve_top_up", "reject_top_up");
+      hostActions.push("rotate_host_recovery");
+    }
   }
   const eventRows = eventRowsOverride ?? (await db().prepare("SELECT sequence, state_version, type, actor_player_id, affected_player_id, payload_json, created_at FROM events WHERE table_id = ? ORDER BY sequence DESC LIMIT 20").bind(table.table_id).all<Record<string, unknown>>()).results.reverse();
-  return { schemaVersion: 1, tableId: table.table_id, code: table.code, name: table.name, status: table.status, version: table.state_version, seatCount: table.seat_count, settings: { startingStack: table.starting_stack, smallBlind: table.small_blind, bigBlind: table.big_blind }, viewer: { sessionId: session?.session_id ?? "", role: session?.role ?? "player", playerId: session?.player_id ?? null, csrfToken: session?.csrf_token ?? "" }, players: list, hand, legalActions: [...playerActions, ...hostActions], recentEvents: eventRows.map((e) => ({ sequence: e.sequence, stateVersion: e.state_version, type: e.type, actorPlayerId: e.actor_player_id, affectedPlayerId: e.affected_player_id, payload: JSON.parse(String(e.payload_json)), createdAt: e.created_at })), createdAt: table.created_at, updatedAt: table.updated_at, expiresAt: table.expires_at };
+  const topUpRequests = base.admin?.topUpRequests ?? {};
+  const visibleTopUps = session?.role === "host" ? topUpRequests : session?.player_id && topUpRequests[session.player_id] ? { [session.player_id]: topUpRequests[session.player_id] } : {};
+  return { schemaVersion: 1, tableId: table.table_id, code: table.code, name: table.name, status: table.status, version: table.state_version, seatCount: table.seat_count, settings: { startingStack: table.starting_stack, smallBlind: table.small_blind, bigBlind: table.big_blind }, viewer: { sessionId: session?.session_id ?? "", role: session?.role ?? "player", playerId: session?.player_id ?? null, csrfToken: session?.csrf_token ?? "" }, players: list, hand, summary: base.summary ?? null, management: { topUpRequests: visibleTopUps }, legalActions: [...playerActions, ...hostActions], recentEvents: eventRows.map((e) => ({ sequence: e.sequence, stateVersion: e.state_version, type: e.type, actorPlayerId: e.actor_player_id, affectedPlayerId: e.affected_player_id, payload: JSON.parse(String(e.payload_json)), createdAt: e.created_at })), createdAt: table.created_at, updatedAt: table.updated_at, expiresAt: table.expires_at };
 }
 export function etag(version: number) { return `"v${version}"`; }
 export function commandHash(value: unknown) { return JSON.stringify(value); }
