@@ -36,6 +36,18 @@ test("seat count is carried from creation into host and gameplay review surfaces
   assert.match(page, /mockGameplayPlayers/);
 });
 
+test("refresh restoration uses the canonical session snapshot without persisting secrets", async () => {
+  const [page, join] = await Promise.all([source("app/page.tsx"), source("app/join/[code]/JoinClient.tsx")]);
+  assert.match(page, /localStorage\.setItem\("gfc_host_lobby", JSON\.stringify\(\{ tableId: created\.tableId, code: created\.code \}\)\)/);
+  assert.match(page, /fetch\(`\/api\/tables\/\$\{encodeURIComponent\(metadata\.tableId\)\}\/state`/);
+  assert.match(page, /setCanonicalHostSnapshot\(restored\)/);
+  assert.doesNotMatch(page, /localStorage\.setItem\([^\n]*(token|csrf|recovery)/i);
+  assert.match(join, /useEffect\(\(\) =>/);
+  assert.match(join, /fetch\(`\/api\/tables\/\$\{metadata\.tableId\}\/state`/);
+  assert.match(join, /setSnapshot\(result\.snapshot\)/);
+  assert.match(join, /SESSION_REQUIRED|TABLE_EXPIRED/);
+});
+
 test("the two-to-eight seat picker keeps four safe-width targets per narrow row", async () => {
   const css = await source("app/globals.css");
   assert.match(css, /\.seat-picker--range \{ grid-template-columns:repeat\(4, minmax\(44px, 1fr\)\); \}/);

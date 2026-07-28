@@ -21,11 +21,11 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestone 1 static prototype and the compatibility gate are complete. Private Sites version 1 is deployed owner-only from the committed source. Milestone 2 source is committed at `ab78a642e51b28ef4374dc16d8d217f655abb8ba`, saved as private Sites version 2, and deployed owner-only at https://green-felt-club-compatibility.jetbooster91.chatgpt.site. The local gate is green; deployed mutation acceptance is pending owner-authenticated access because direct POSTs are blocked at the edge with Cloudflare code 1000 before Worker execution. `npm test`, `npm run lint`, and `npx tsc --noEmit` are green. Access remains custom with one allowed user and no groups; no public smoke test was run.
+Milestone 2 refresh patch is approved for release. Version 3 is being committed and deployed owner-only at https://green-felt-club-compatibility.jetbooster91.chatgpt.site for Safari retest. The patch restores player and host state from canonical authenticated snapshots without persisting secrets. Access remains custom with one allowed user and no groups; no public smoke test was run.
 
 ## Next actions
 
-1. Commit and push the supervisor-approved Milestone 2 implementation, then save and deploy it owner-only for the private acceptance gate.
+1. Complete Safari retest of version 3; do not change access, run public smoke, or start M3.
 2. Implement and validate Milestone 3's pure rules engine after Milestone 2 passes.
 4. Request explicit approval for a minimal data-free public anonymous-access smoke test immediately before Milestone 4.
 5. If approved and green, implement Milestone 4 and its four-client repeated-hand acceptance flow.
@@ -58,3 +58,4 @@ Milestone 1 static prototype and the compatibility gate are complete. Private Si
 - 2026-07-28: Used a one-command DNS override only for the provided source host, pushed the blocker-record revision, configured a secret in Sites, packaged/saved private version 1, and deployed owner-only. Deployed session, CAS, conditional-poll, secret-presence, runtime-origin, and logging checks passed. Public access remained unchanged and no public smoke test ran.
 - 2026-07-28: Addressed Milestone 2 release blockers locally: moved the numbered migration into `drizzle/`, added encrypted create replay, mutation-nonce CAS guards, required Origin/constant-time checks, atomic salted rate limits, host recovery, expiry renewal, real create QR wiring, and the reproducible eight-jar API matrix. Milestone 2 remains unreleased pending supervisor review and deployed evidence.
 - 2026-07-28: Terra approved M2; committed `ab78a642e51b28ef4374dc16d8d217f655abb8ba`, saved Sites version 2, and deployed owner-only. Local evidence is green; deployed POST acceptance is blocked before Worker execution by edge code 1000, so M2 remains pending authenticated private evidence.
+- 2026-07-28: Terra approved the focused refresh patch for release. Version 3 contains canonical `/join/:code` player restoration and metadata-only host restoration; release and Safari retest are the remaining gate steps.

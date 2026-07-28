@@ -22,6 +22,17 @@ type Player = {
   state?: PlayerState;
 };
 
+type CanonicalSnapshot = {
+  tableId: string;
+  code: string;
+  name: string;
+  status: string;
+  version: number;
+  seatCount: number;
+  viewer: { playerId: string | null; role: string };
+  players: Array<{ playerId: string; seat: number | null; name: string; role: string; status: string; stack?: number }>;
+};
+
 const initialHistory = [
   "Alex raised to 120",
   "Maya called 40",
@@ -173,12 +184,35 @@ export default function Home() {
   const [tableCode, setTableCode] = useState("");
   const [tableName, setTableName] = useState("Friday Night");
   const [joinUrl, setJoinUrl] = useState("");
+  const [canonicalHostSnapshot, setCanonicalHostSnapshot] = useState<CanonicalSnapshot | null>(null);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("gfc_host_lobby");
+    if (!saved) return;
+    try {
+      const metadata = JSON.parse(saved) as { tableId?: string; code?: string };
+      if (!metadata.tableId || !metadata.code) throw new Error("invalid host metadata");
+      fetch(`/api/tables/${encodeURIComponent(metadata.tableId)}/state`, { credentials: "include", headers: { Origin: window.location.origin } }).then(async (response) => {
+        const result = await response.json() as { snapshot?: CanonicalSnapshot; code?: string };
+        if (response.ok && result.snapshot?.viewer.role === "host") {
+          const restored = result.snapshot;
+          setCanonicalHostSnapshot(restored); setTableSeatCount(restored.seatCount); setTableCode(restored.code); setTableName(restored.name); setRole("host"); setScreen("hostLobby");
+        } else if (response.status === 401 || response.status === 404 || result.snapshot?.status === "expired") {
+          window.localStorage.removeItem("gfc_host_lobby");
+          setNotice(result.snapshot?.status === "expired" ? "This table has expired." : "Your host session is no longer available.");
+        }
+      }).catch(() => setNotice("Unable to restore your host lobby right now."));
+    } catch { window.localStorage.removeItem("gfc_host_lobby"); }
+  }, []);
 
   const selectedPlayers = useMemo(
     () => mockLobbyPlayers(tableSeatCount, selectedSeat),
     [tableSeatCount, selectedSeat],
   );
-  const hostLobbyPlayers = useMemo(() => mockHostLobbyPlayers(tableSeatCount), [tableSeatCount]);
+  const hostLobbyPlayers = useMemo(() => canonicalHostSnapshot
+    ? canonicalHostSnapshot.players.filter((player) => player.status === "active" && player.seat !== null).map((player) => ({ name: player.name, seat: player.seat as number, host: player.role === "host", local: player.playerId === canonicalHostSnapshot.viewer.playerId, stack: player.stack }))
+    : mockHostLobbyPlayers(tableSeatCount), [canonicalHostSnapshot, tableSeatCount]);
+  const hostJoinedCount = canonicalHostSnapshot ? canonicalHostSnapshot.players.filter((player) => player.status === "active").length : hostLobbyPlayers.length;
   const gameplayPlayers = useMemo(() => mockGameplayPlayers(tableSeatCount), [tableSeatCount]);
 
   const commitMockAction = (action: string) => {
@@ -231,7 +265,7 @@ export default function Home() {
   }
 
   if (screen === "create") {
-    return <CreateTable onBack={() => setScreen("start")} onCreate={(created) => { setTableSeatCount(created.seatCount); setSelectedSeat(Math.min(5, created.seatCount)); setTableCode(created.code); setTableName(created.tableName); setJoinUrl(created.joinUrl); setRole("host"); setScreen("hostLobby"); }} />;
+    return <CreateTable onBack={() => setScreen("start")} onCreate={(created) => { window.localStorage.setItem("gfc_host_lobby", JSON.stringify({ tableId: created.tableId, code: created.code })); setCanonicalHostSnapshot(null); setTableSeatCount(created.seatCount); setSelectedSeat(Math.min(5, created.seatCount)); setTableCode(created.code); setTableName(created.tableName); setJoinUrl(created.joinUrl); setRole("host"); setScreen("hostLobby"); }} />;
   }
 
   if (screen === "hostLobby") {
@@ -245,7 +279,7 @@ export default function Home() {
             <button className="button button--small" onClick={() => { void navigator.clipboard?.writeText(joinUrl); setNotice("Join link copied."); }}>Share link</button>
           </Frame>
           <SeatMap players={hostLobbyPlayers} mode="lobby" seatCount={tableSeatCount} compact />
-          <p className="map-caption"><strong>{hostLobbyPlayers.length} of {tableSeatCount} joined</strong> · Host anchored at six o&apos;clock</p>
+          <p className="map-caption"><strong>{hostJoinedCount} of {tableSeatCount} joined</strong> · Host anchored at six o&apos;clock</p>
           <div className="two-up">
             <button className="button button--secondary" onClick={() => { setLocked(!locked); setNotice(locked ? "Lobby unlocked." : "Lobby locked. New seats are paused."); }}>{locked ? "Unlock table" : "Lock table"}</button>
             <button className="button button--secondary" onClick={() => setNotice("Settings are editable before the first hand in production.")}>Edit settings</button>
@@ -331,7 +365,7 @@ export default function Home() {
   );
 }
 
-function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (created: { seatCount: number; code: string; tableName: string; joinUrl: string }) => void }) {
+function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (created: { tableId: string; seatCount: number; code: string; tableName: string; joinUrl: string }) => void }) {
   const [seats, setSeats] = useState(8);
   const [error, setError] = useState("");
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -349,8 +383,8 @@ function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (crea
     const hostMode = String(data.get("hostMode") ?? "seated");
     const idempotencyKey = crypto.randomUUID();
     fetch("/api/tables", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey, "Origin": window.location.origin }, body: JSON.stringify({ tableName: name, hostName: host, seatCount: seats, startingStack: stack, smallBlind: small, bigBlind: big, hostMode }) }).then(async (response) => {
-      const result = await response.json() as { message?: string; snapshot: { code: string; name: string }; joinUrl: string }; if (!response.ok) throw new Error(result.message ?? "Unable to create table");
-      onCreate({ seatCount: seats, code: result.snapshot.code, tableName: result.snapshot.name, joinUrl: result.joinUrl });
+      const result = await response.json() as { message?: string; snapshot: { tableId: string; code: string; name: string }; joinUrl: string }; if (!response.ok) throw new Error(result.message ?? "Unable to create table");
+      onCreate({ tableId: result.snapshot.tableId, seatCount: seats, code: result.snapshot.code, tableName: result.snapshot.name, joinUrl: result.joinUrl });
     }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Unable to create table"));
   };
   return (

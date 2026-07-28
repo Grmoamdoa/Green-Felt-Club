@@ -24,14 +24,14 @@ Last updated: 2026-07-28
 - Added automated tests preventing documentation concept PNG references across deployable app, Worker, build, database, public, and root configuration surfaces; the preserved `docs/planning/` archive is intentionally excluded.
 - Added focused Node tests for pure seat projection and lobby-state helpers, and ignored `*.tsbuildinfo` metadata.
 
-## Milestone 2 release (deployed; private acceptance pending)
+## Milestone 2 refresh release (version 3; Safari retest pending)
 
 - Added explicit migration `drizzle/0001_milestone_2.sql` for tables, players, sessions, idempotency, events, and rate limits; the compatibility probe remains solely in `drizzle/0000_eminent_frank_castle.sql`.
 - Added server-authoritative create, metadata lookup, join/lowest-seat claim, state polling/ETag, and dynamic join URL routes.
 - Added opaque table-scoped cookies, hashed tokens and CSRF material, same-origin mutation checks, expiry-on-access, fixed-window lookup/join limiting, role checks, CAS version checks, lobby commands, event records, and idempotent command replay.
 - The compact API matrix uses eight isolated jars and proves create/replay/mismatch, deterministic joins, refresh restoration, ETag `304`, role enforcement, lock/unlock, rename/leave, stale and duplicate commands, final-seat race artifact exclusion, host recovery, expiry-on-access, real join URLs, and limiter threshold/`Retry-After`.
 - Added `npm run verify:m2`, which creates a fresh local D1 path, injects a temporary ignored runtime binding, starts the local runtime, runs the matrix with `GFC_BASE_URL`, and cleans the binding/runtime state. The real `/join/:code` receiver now performs lookup, join, cookie receipt, and authenticated lowest-seat confirmation.
-- `npm run build`, `npm run lint`, `npx tsc --noEmit`, the Drizzle check, and the existing suite pass. Terra approved the local gate; commit `ab78a642e51b28ef4374dc16d8d217f655abb8ba` is pushed, Sites version 2 is deployed owner-only at https://green-felt-club-compatibility.jetbooster91.chatgpt.site, and the remaining deployed matrix is blocked by edge code 1000 on direct POSTs before Worker execution.
+- Terra approved the focused Safari refresh patch. The join receiver now restores through lookup plus authenticated state polling; the host root stores only `{tableId, code}` metadata and restores from the canonical host snapshot. Local build, lint, TypeScript, Drizzle, existing invariants, and fresh-D1 matrix pass; version 3 release and Safari retest are pending.
 - Final local hardening also gives `sessions.token_hash` unique coverage, same-key concurrent command replay, and verifier cleanup that preserves pre-existing `.dev.vars` bytes/mode and waits for runtime termination. Three fresh-D1 matrix runs pass; the deployed mutation matrix remains pending owner authentication.
 
 ## Explicitly deferred
@@ -44,7 +44,7 @@ Last updated: 2026-07-28
 
 ## Next work
 
-1. Push the approved source, configure the production crypto/rate-limit secret, save and deploy owner-only, then run the authenticated private M2 matrix.
+1. Commit/push and save/deploy owner-only version 3, then stop for Safari retest; preserve custom owner-only access and do not run public smoke or start M3.
 2. Apply targeted review fixes, if any, and rerun the local gate; keep private access unchanged and do not run a public smoke test.
 4. Implement and validate the pure rules engine as Milestone 3 after Milestone 2 passes.
 5. Request explicit approval for the minimal data-free public anonymous-access smoke test before Milestone 4.
