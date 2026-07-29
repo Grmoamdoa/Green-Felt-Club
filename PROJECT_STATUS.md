@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-07-28
+Last updated: 2026-07-29
 
 ## Intended state
 
@@ -21,12 +21,13 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 7 from commit `e570dc12be930703dc54189f8881809ac4707ca6` includes the Safari restoration, restored share-link/QR, and non-blocking notice fixes. Safari confirmed clipboard feedback clears automatically while Start Game remains unobstructed. Sites access is public at revision 4. A fresh signed-out check reached the homepage directly with HTTP 200 and received the expected 404 `TABLE_NOT_FOUND` for an unknown lookup, so testers do not need a ChatGPT account. The remaining M6 work is owner physical portrait-phone/game-night acceptance.
+Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 10 is public at access revision 4 and includes the corrected player table/action layout. Multi-device testing exposed player convergence/recovery gaps and noticeable action propagation delay. A production latency audit found that the latest 100 conditional state requests all returned `200` rather than `304`, with 651 ms median Worker wall time, because deployed weak ETags are exact-compared against strong tags. The one-second gameplay timer starts after that request completes, producing an effective median refresh cycle of about 1.65 seconds. The release remains pending the narrow latency/convergence correction, repeat multiplayer testing, and owner physical portrait-phone/game-night acceptance.
 
 ## Next actions
 
-1. Share the deployed join link with testers; public access is enabled and does not require ChatGPT sign-in.
-2. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
+1. Implement and regression-test the narrow latency fast path: weak ETag matching, batched D1 reads with unchanged security/CAS semantics, and start-to-start poll scheduling.
+2. Repeat the multi-device convergence and action-latency exercise against the corrected build.
+3. After explicit publication approval, the owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -43,6 +44,7 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 
 
 ## Change log
 
+- 2026-07-29: Audited the deployed multiplayer pipeline. The latest 100 conditional state polls were all full `200` responses (651 ms median, 686 ms p90, 4 ms median CPU) because weak client ETags do not match the route's exact strong-tag comparison. The post-response one-second timer makes the median gameplay refresh cycle about 1.65 seconds, while an accepted gameplay command performs roughly eleven sequential D1 calls before replying. The next low-risk correction is standards-compliant ETag matching, D1 read batching, and start-to-start polling; no source release or production change was made during the audit.
 - 2026-07-28: Initial consolidated project package created.
 - 2026-07-28: Implemented local Milestone 1 static phone prototype with code-native UI, generated QR, mocked state variants, viewer-relative seat anchoring, accessible modal overlays, and concept-image source-reference tests. Public deployment and the deployed Sites compatibility spike remain deferred.
 - 2026-07-28: Completed the static-experience coverage pass: generalized seat projection to 2-8 seats, added review-only 2/4/6/8 lobby layouts, made key player-lobby lifecycle states directly previewable, added pure helper tests, and ignored TypeScript build metadata.

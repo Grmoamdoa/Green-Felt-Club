@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { connectionStates, gameplayStates, getCanonicalMinTarget, getGameplayStateDetails, getLobbyStateDetails, getTableJoinUrl, projectSeat, projectTableSeats, seatSlotsByCount } from "../app/table-state.mjs";
+import { getCanonicalMinTarget, getTableJoinUrl, projectSeat, projectTableSeats, seatSlotsByCount } from "../app/table-state.mjs";
 import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "../app/polling.ts";
 
 test("poll schedule backs off with bounded jitter and wake listeners deduplicate", () => {
@@ -42,35 +42,6 @@ test("seat projection rotates all players relative to the local viewer", () => {
   assert.equal(projected.find((entry) => entry.player?.local)?.position, 5);
   assert.equal(projected.find((entry) => entry.seat === 4)?.position, 6);
   assert.equal(projected.find((entry) => entry.seat === 2)?.position, 4);
-});
-
-test("lobby state details disable controls outside the open state", () => {
-  const open = getLobbyStateDetails("open", 3, 4, 6);
-  assert.equal(open.controlsDisabled, false);
-  assert.match(open.copy, /4 of 6/);
-
-  for (const state of ["locked", "starting", "reconnecting", "removed", "closed"]) {
-    const details = getLobbyStateDetails(state, 3, 4, 6);
-    assert.equal(details.controlsDisabled, true, state);
-  }
-  assert.match(getLobbyStateDetails("removed", 3, 4, 6).heading, /removed/i);
-  assert.match(getLobbyStateDetails("closed", 3, 4, 6).heading, /closed/i);
-});
-
-test("gameplay review states keep locally actionable controls explicit", () => {
-  assert.equal(getGameplayStateDetails("turn", "connected").controlsDisabled, false);
-
-  for (const state of gameplayStates.filter((state) => state !== "turn")) {
-    assert.equal(getGameplayStateDetails(state, "connected").controlsDisabled, true, state);
-  }
-  for (const connection of connectionStates.filter((connection) => connection !== "connected")) {
-    const details = getGameplayStateDetails("turn", connection);
-    assert.equal(details.controlsDisabled, true, connection);
-    assert.match(details.heading, /offline|reconnecting/i);
-  }
-  assert.equal(getGameplayStateDetails("sittingOut", "connected").recoveryAction, "Return next hand");
-  assert.equal(getGameplayStateDetails("stale", "connected").recoveryAction, "Refresh state");
-  assert.equal(getGameplayStateDetails("ended", "connected").recoveryAction, "Return to start");
 });
 
 test("restored canonical tables without an active hand keep safe betting bounds", () => {

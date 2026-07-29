@@ -3,13 +3,10 @@
 import { QRCodeSVG } from "qrcode.react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
-import { connectionStates, gameplayStates, getCanonicalMinTarget, getGameplayStateDetails, getLobbyStateDetails, getTableJoinUrl, lobbyStates, projectTableSeats } from "./table-state.mjs";
+import { previewResultingStacks, previewSettlementAwards, settlementPotLabel } from "./settlement";
+import { getCanonicalMinTarget, getTableJoinUrl, projectTableSeats } from "./table-state.mjs";
 
-type Screen = "start" | "create" | "hostLobby" | "playerLobby" | "gameplay";
-type Role = "host" | "player";
-type HandState = "turn" | "waiting" | "folded" | "allIn" | "sittingOut" | "pending" | "stale" | "paused" | "ended";
-type Connection = "connected" | "reconnecting" | "offline";
-type LobbyState = "open" | "locked" | "starting" | "reconnecting" | "removed" | "closed";
+type Screen = "start" | "create" | "hostLobby" | "gameplay";
 
 type PlayerState = "acting" | "folded" | "all-in" | "disconnected" | "sitting-out" | "pending";
 
@@ -40,51 +37,6 @@ type CanonicalSnapshot = {
   management?: { topUpRequests?: Record<string, { amount: number; reason: string; requestedAt?: string }> };
 };
 
-const initialHistory = [
-  "Alex raised to 120",
-  "Maya called 40",
-  "Ben called 40",
-  "Jo posted big blind 20",
-  "Alex posted small blind 10",
-  "Hand 018 started",
-];
-
-function mockLobbyPlayers(seatCount: number, selectedSeat: number): Player[] {
-  const names = ["Alex", "Ben", "Jo"];
-  const occupiedSeats = Array.from({ length: seatCount }, (_, index) => index + 1)
-    .filter((seat) => seat !== selectedSeat)
-    .slice(0, Math.min(names.length, seatCount - 1));
-
-  return [
-    ...occupiedSeats.map((seat, index) => ({ name: names[index], seat, host: index === 0 })),
-    { name: "Maya", seat: selectedSeat, local: true },
-  ];
-}
-
-function mockHostLobbyPlayers(seatCount: number): Player[] {
-  const guests = ["Ben", "Jo", "Rae", "Sam", "Tess", "Nico", "Maya"];
-  const joinedGuests = Math.min(3, seatCount - 1);
-  return [
-    { name: "Alex", seat: 1, host: true, local: true },
-    ...Array.from({ length: joinedGuests }, (_, index) => ({ name: guests[index], seat: index + 2 })),
-  ];
-}
-
-function mockGameplayPlayers(seatCount: number): Player[] {
-  const localSeat = Math.min(5, seatCount);
-  const opponents = [
-    ["Alex", 920], ["Ben", 640], ["Jo", 390], ["Nico", 730], ["Rae", 870], ["Sam", 1210], ["Tess", 560],
-  ] as const;
-  let opponentIndex = 0;
-
-  return Array.from({ length: seatCount }, (_, index) => {
-    const seat = index + 1;
-    if (seat === localSeat) return { name: "Maya", stack: 780, seat, local: true };
-    const [name, stack] = opponents[opponentIndex++];
-    return { name, stack, seat, dealer: seat === 1 };
-  });
-}
-
 function formatStack(value?: number) {
   return value === undefined ? "Open" : value.toLocaleString("en-CA");
 }
@@ -106,20 +58,14 @@ function Brand() {
 function SeatMap({
   players,
   mode,
-  selectedSeat,
-  onSelect,
   seatCount,
-  interactionDisabled = false,
   compact = false,
   pot = 460,
   blindText = "Blinds 10 / 20",
 }: {
   players: Player[];
   mode: "lobby" | "game";
-  selectedSeat?: number;
-  onSelect?: (seat: number) => void;
   seatCount: number;
-  interactionDisabled?: boolean;
   compact?: boolean;
   pot?: number;
   blindText?: string;
@@ -130,7 +76,6 @@ function SeatMap({
     <div className={`table-map table-map--${seatCount} ${compact ? "table-map--compact" : ""}`} aria-label={mode === "game" ? "Table seat map, you are at six o'clock" : "Lobby seat map"}>
       <div className="oval-rail" aria-hidden="true" />
       {seats.map(({ seat, position, player }) => {
-        const isSelected = selectedSeat === seat;
         const isLocal = player?.local;
         const label = player
           ? `Physical seat ${seat}: ${player.name}${player.local ? ", you, anchored at six o'clock" : ""}${player.host ? ", host" : ""}${player.stack !== undefined ? `, stack ${player.stack}` : ""}`
@@ -139,9 +84,8 @@ function SeatMap({
           <button
             key={seat}
             type="button"
-            className={`seat-plaque seat-position-${position} ${isLocal ? "is-local" : ""} ${isSelected ? "is-selected" : ""} ${player?.state ? `is-${player.state}` : ""} ${!onSelect ? "is-static" : ""}`}
-            onClick={() => onSelect?.(seat)}
-            disabled={!onSelect || interactionDisabled || (!!player && !isLocal)}
+            className={`seat-plaque seat-position-${position} ${isLocal ? "is-local" : ""} ${player?.state ? `is-${player.state}` : ""} is-static`}
+            disabled
             aria-label={label}
           >
             <span className="seat-number">{seat}</span>
@@ -175,21 +119,42 @@ function Header({ title, back }: { title: string; back: () => void }) {
   );
 }
 
+function SettlementSheet({ hand, players, legal, onSave, onConfirm }: { hand: NonNullable<CanonicalSnapshot["hand"]>; players: CanonicalSnapshot["players"]; legal: Set<string>; onSave: (potId: string, winnerIds: string[]) => void; onConfirm: () => void }) {
+  const [activePotId, setActivePotId] = useState(hand.pots[0]?.id ?? "");
+  const [draftSelections, setDraftSelections] = useState<Record<string, string[]>>({});
+  const activePot = hand.pots.find((pot) => pot.id === activePotId) ?? hand.pots[0];
+  if (!activePot) return null;
+  const selections = { ...hand.pendingWinners, ...draftSelections };
+  const settlementPlayers = hand.players.map((player) => ({ id: player.id, seat: player.seat, stack: player.stack }));
+  const awards = previewSettlementAwards({ pots: hand.pots, players: settlementPlayers, dealerSeat: hand.dealerSeat, winnerSelections: selections, unmatchedReturns: hand.unmatchedReturns });
+  const resultingStacks = previewResultingStacks(settlementPlayers, awards);
+  const selected = selections[activePot.id] ?? [];
+  const allRecorded = hand.pots.every((pot) => Object.prototype.hasOwnProperty.call(hand.pendingWinners, pot.id));
+  const toggleWinner = (playerId: string) => setDraftSelections((current) => { const potSelection = current[activePot.id] ?? hand.pendingWinners[activePot.id] ?? []; return { ...current, [activePot.id]: potSelection.includes(playerId) ? potSelection.filter((id) => id !== playerId) : [...potSelection, playerId] }; });
+  const activePotIndex = hand.pots.findIndex((pot) => pot.id === activePot.id);
+  const activePotLabel = settlementPotLabel(activePotIndex);
+  return <section className="frame settlement-sheet" aria-labelledby="settlement-title">
+    <h3 id="settlement-title" className="sr-only">Showdown settlement</h3>
+    <div className="settlement-tabs" role="tablist" aria-label="Main and side pots">
+      {hand.pots.map((pot, index) => <button key={pot.id} type="button" role="tab" aria-selected={pot.id === activePot.id} className={`settlement-tab ${pot.id === activePot.id ? "is-active" : ""} ${hand.pendingWinners[pot.id] ? "is-recorded" : ""}`} onClick={() => setActivePotId(pot.id)}><span>{settlementPotLabel(index)}</span><strong>{formatStack(pot.amount)}</strong></button>)}
+      {hand.pots.length === 1 && <button type="button" role="tab" aria-selected="false" className="settlement-tab settlement-tab--empty" disabled><span>Side pot</span><strong>—</strong><small>None</small></button>}
+    </div>
+    <section className="settlement-pot" role="tabpanel" aria-label={`${activePot.id} winner selection`}>
+      <div className="settlement-divider"><span>Select winner</span></div>
+      <div className="winner-list">{activePot.eligiblePlayerIds.map((id) => { const player = players.find((item) => item.playerId === id); const currentStack = hand.players.find((item) => item.id === id)?.stack ?? player?.stack ?? 0; const isSelected = selected.includes(id); return <button key={id} type="button" className={`winner-row ${isSelected ? "is-selected" : ""}`} aria-pressed={isSelected} onClick={() => toggleWinner(id)}><span className="winner-row__mark" aria-hidden="true">{isSelected ? "●" : ""}</span><strong className="winner-row__name">{player?.name ?? id}</strong><span className="winner-row__balance"><small>Current stack</small><b>{formatStack(currentStack)}</b></span></button>; })}</div>
+      {selected.length > 0 && <div className="settlement-result" aria-live="polite"><span>After settlement</span><div>{selected.map((id) => { const player = players.find((item) => item.playerId === id); return <strong key={id}><small>Resulting stack</small>{player?.name ?? id}<b>{formatStack(resultingStacks[id])}</b></strong>; })}</div></div>}
+      {allRecorded
+        ? <button className="settlement-record" disabled={!legal.has("confirm_settlement")} onClick={onConfirm}>Settle hand</button>
+        : <button className="settlement-record" disabled={!selected.length || !legal.has("select_pot_winners")} onClick={() => onSave(activePot.id, selected)}>Confirm {activePotLabel}</button>}
+      <div className="settlement-progress">Pot {activePotIndex + 1} of {hand.pots.length}</div>
+    </section>
+  </section>;
+}
+
 export default function Home() {
   const [screen, setScreen] = useState<Screen>("start");
-  const [role, setRole] = useState<Role>("host");
-  const [handState, setHandState] = useState<HandState>("turn");
-  const [connection, setConnection] = useState<Connection>("connected");
-  const [selectedSeat, setSelectedSeat] = useState(5);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [controlsOpen, setControlsOpen] = useState(false);
-  const [history, setHistory] = useState(initialHistory);
-  const [recentAction, setRecentAction] = useState(initialHistory[0]);
   const [notice, setNotice] = useState("");
   const [joinCode, setJoinCode] = useState("");
-  const [joinError, setJoinError] = useState("");
-  const [demoOpen, setDemoOpen] = useState(false);
-  const [lobbyState, setLobbyState] = useState<LobbyState>("open");
   const [tableSeatCount, setTableSeatCount] = useState(6);
   const [tableCode, setTableCode] = useState("");
   const [tableName, setTableName] = useState("Friday Night");
@@ -217,7 +182,7 @@ export default function Home() {
         const result = await response.json() as { snapshot?: CanonicalSnapshot; code?: string };
         if (response.ok && result.snapshot?.viewer.role === "host") {
           const restored = result.snapshot;
-          setCanonicalHostSnapshot(restored); setTableSeatCount(restored.seatCount); setTableCode(restored.code); setTableName(restored.name); setJoinUrl(getTableJoinUrl(window.location.origin, restored.code)); setRole("host"); setScreen(["playing", "paused", "paused_invariant", "ended"].includes(restored.status) ? "gameplay" : "hostLobby");
+          setCanonicalHostSnapshot(restored); setTableSeatCount(restored.seatCount); setTableCode(restored.code); setTableName(restored.name); setJoinUrl(getTableJoinUrl(window.location.origin, restored.code)); setScreen(["playing", "paused", "paused_invariant", "ended"].includes(restored.status) ? "gameplay" : "hostLobby");
         } else if (response.status === 401 || response.status === 404 || result.snapshot?.status === "expired") {
           window.localStorage.removeItem("gfc_host_lobby");
           setNotice(result.snapshot?.status === "expired" ? "This table has expired." : "Your host session is no longer available.");
@@ -247,22 +212,10 @@ export default function Home() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canonicalHostSnapshot?.tableId, canonicalHostSnapshot?.status]);
 
-  const selectedPlayers = useMemo(
-    () => mockLobbyPlayers(tableSeatCount, selectedSeat),
-    [tableSeatCount, selectedSeat],
-  );
   const hostLobbyPlayers = useMemo(() => canonicalHostSnapshot
     ? canonicalHostSnapshot.players.filter((player) => player.status === "active" && player.seat !== null).map((player) => ({ name: player.name, seat: player.seat as number, host: player.role === "host", local: player.playerId === canonicalHostSnapshot.viewer.playerId, stack: player.stack }))
-    : mockHostLobbyPlayers(tableSeatCount), [canonicalHostSnapshot, tableSeatCount]);
-  const hostJoinedCount = canonicalHostSnapshot ? canonicalHostSnapshot.players.filter((player) => player.status === "active").length : hostLobbyPlayers.length;
-  const gameplayPlayers = useMemo(() => mockGameplayPlayers(tableSeatCount), [tableSeatCount]);
-
-  const commitMockAction = (action: string) => {
-    setRecentAction(action);
-    setHistory((items) => [action, ...items]);
-    setHandState("waiting");
-    setNotice("Mock action recorded. Production actions will be server-authoritative.");
-  };
+    : [], [canonicalHostSnapshot]);
+  const hostJoinedCount = canonicalHostSnapshot?.players.filter((player) => player.status === "active").length ?? 0;
 
   const joinTable = (event: FormEvent) => {
     event.preventDefault();
@@ -295,21 +248,20 @@ export default function Home() {
                 <input
                   id="table-code"
                   value={joinCode}
-                  onChange={(event) => { setJoinCode(event.target.value.replace(/[^a-z0-9]/gi, "").toUpperCase()); setJoinError(""); }}
+                  onChange={(event) => setJoinCode(event.target.value.replace(/[^a-z0-9]/gi, "").toUpperCase())}
                   placeholder="Table code"
-                  maxLength={6}
+                  maxLength={4}
                   autoCapitalize="characters"
                 />
-                <button className="button button--burgundy" disabled={joinCode.length < 4}>Join</button>
+                <button className="button button--burgundy" disabled={joinCode.length !== 4}>Join</button>
               </div>
-              {joinError && <p className="inline-error" role="alert">{joinError}</p>}
               <p className="helper">Use the four-character code shared by your host.</p>
             </form>
           </div>
           <button className="text-button" onClick={() => setNotice("Physical cards stay on the table. Green Felt Club tracks valueless game counters only.")}>How it works</button>
           <HostRecovery onRecovered={({ snapshot, recoveryCapability: rotated }) => {
             window.localStorage.setItem("gfc_host_lobby", JSON.stringify({ tableId: snapshot.tableId, code: snapshot.code }));
-            setCanonicalHostSnapshot(snapshot); setTableSeatCount(snapshot.seatCount); setTableCode(snapshot.code); setTableName(snapshot.name); setJoinUrl(getTableJoinUrl(window.location.origin, snapshot.code)); setRecoveryCapability(rotated); setRole("host"); setScreen(["playing", "paused", "paused_invariant", "ended"].includes(snapshot.status) ? "gameplay" : "hostLobby");
+            setCanonicalHostSnapshot(snapshot); setTableSeatCount(snapshot.seatCount); setTableCode(snapshot.code); setTableName(snapshot.name); setJoinUrl(getTableJoinUrl(window.location.origin, snapshot.code)); setRecoveryCapability(rotated); setScreen(["playing", "paused", "paused_invariant", "ended"].includes(snapshot.status) ? "gameplay" : "hostLobby");
           }} />
           {notice && <NoticeToast notice={notice} dismiss={dismissNotice} />}
         </div>
@@ -320,7 +272,7 @@ export default function Home() {
   if (screen === "create") {
     return <CreateTable onBack={() => setScreen("start")} onCreate={(created) => {
       window.localStorage.setItem("gfc_host_lobby", JSON.stringify({ tableId: created.tableId, code: created.code }));
-      setCanonicalHostSnapshot(created.snapshot); setTableSeatCount(created.seatCount); setSelectedSeat(Math.min(5, created.seatCount)); setTableCode(created.code); setTableName(created.tableName); setJoinUrl(created.joinUrl); setRecoveryCapability(created.recoveryCapability); setRole("host"); setScreen("hostLobby");
+      setCanonicalHostSnapshot(created.snapshot); setTableSeatCount(created.seatCount); setTableCode(created.code); setTableName(created.tableName); setJoinUrl(created.joinUrl); setRecoveryCapability(created.recoveryCapability); setScreen("hostLobby");
     }} />;
   }
 
@@ -337,95 +289,20 @@ export default function Home() {
           {recoveryCapability && <Frame className="waiting-card"><span className="eyebrow">Private host recovery key · shown once</span><p className="recovery-key">{recoveryCapability}</p><button className="button button--small" onClick={() => { void navigator.clipboard.writeText(recoveryCapability).then(() => showTransientNotice("Recovery key copied. Store it privately.")).catch(() => setNotice("Unable to copy the recovery key.")); }}>Copy recovery key</button></Frame>}
           <SeatMap players={hostLobbyPlayers} mode="lobby" seatCount={tableSeatCount} compact />
           <p className="map-caption"><strong>{hostJoinedCount} of {tableSeatCount} joined</strong> · Host anchored at six o&apos;clock</p>
-          <div className="two-up">
-            <button className="button button--secondary" onClick={() => { const type = canonicalHostSnapshot?.status === "lobby_locked" ? "unlock_lobby" : "lock_lobby"; void sendCanonicalCommand(type).then(() => setNotice(type === "lock_lobby" ? "Lobby locked." : "Lobby unlocked.")).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Unable to change lobby state.")); }}>{canonicalHostSnapshot?.status === "lobby_locked" ? "Unlock table" : "Lock table"}</button>
-            <button className="button button--secondary" onClick={() => setNotice("Settings are editable before the first hand in production.")}>Edit settings</button>
-          </div>
-          <button className="button button--primary button--full" onClick={() => { void sendCanonicalCommand("start_game").then(() => { setRole("host"); setScreen("gameplay"); }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Unable to start game.")); }}>Start game</button>
+          <button className="button button--secondary button--full" onClick={() => { const type = canonicalHostSnapshot?.status === "lobby_locked" ? "unlock_lobby" : "lock_lobby"; void sendCanonicalCommand(type).then(() => setNotice(type === "lock_lobby" ? "Lobby locked." : "Lobby unlocked.")).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Unable to change lobby state.")); }}>{canonicalHostSnapshot?.status === "lobby_locked" ? "Unlock table" : "Lock table"}</button>
+          <button className="button button--primary button--full" onClick={() => { void sendCanonicalCommand("start_game").then(() => setScreen("gameplay")).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Unable to start game.")); }}>Start game</button>
           {notice && <NoticeToast notice={notice} dismiss={dismissNotice} />}
         </div>
       </main>
     );
   }
 
-  if (screen === "playerLobby") {
-    const lobbyDetails = getLobbyStateDetails(lobbyState, selectedSeat, selectedPlayers.length, tableSeatCount);
-    return (
-      <main className="app-shell lobby-screen">
-        <Header title="Join Friday Night" back={() => setScreen("start")} />
-        <div className="screen-content">
-          <label className="field-label" htmlFor="player-name">Your name</label>
-          <input id="player-name" className="large-input" defaultValue="Maya" disabled={lobbyDetails.controlsDisabled} />
-          <SeatMap players={selectedPlayers} mode="lobby" seatCount={tableSeatCount} selectedSeat={selectedSeat} onSelect={setSelectedSeat} interactionDisabled={lobbyDetails.controlsDisabled} />
-          <Frame className="waiting-card">
-            <span className="eyebrow">{lobbyDetails.seatLabel}</span>
-            <h3>{lobbyDetails.heading}</h3>
-            <p>{lobbyDetails.copy}</p>
-          </Frame>
-          <div className="two-up">
-            <button className="button button--secondary" disabled={lobbyDetails.controlsDisabled}>Change seat</button>
-            <button className="button button--burgundy" disabled={lobbyDetails.controlsDisabled} onClick={() => setScreen("start")}>Leave table</button>
-          </div>
-          {(lobbyState === "removed" || lobbyState === "closed") && <button className="button button--primary button--full" onClick={() => setScreen("start")}>Return to start</button>}
-          <LobbyPreviewControls
-            state={lobbyState}
-            setState={setLobbyState}
-            seatCount={tableSeatCount}
-            onSeatCountChange={(count) => { setTableSeatCount(count); setSelectedSeat((seat) => Math.min(seat, count)); }}
-          />
-        </div>
-      </main>
-    );
-  }
-
   if (canonicalHostSnapshot) return <CanonicalGameplay key={canonicalHostSnapshot.version} snapshot={canonicalHostSnapshot} onCommand={sendCanonicalCommand} onBack={() => setScreen("hostLobby")} notice={notice} setNotice={setNotice} />;
-
-  const gameDetails = getGameplayStateDetails(handState, connection);
-  const localGameState = gameDetails.localPlayerState as PlayerState | undefined;
-  const playersWithState: Player[] = gameplayPlayers.map((player) => player.local
-    ? { ...player, state: localGameState }
-    : player,
-  );
-  const modalOpen = historyOpen || controlsOpen;
-  const restoreMockState = () => {
-    if (handState === "ended") {
-      setScreen("start");
-      return;
-    }
-    setConnection("connected");
-    setHandState(handState === "sittingOut" ? "waiting" : "turn");
-    setNotice("Mock canonical state restored. No server action was sent.");
-  };
-
-  return (
-    <>
-    <main className="app-shell gameplay-screen" aria-hidden={modalOpen || undefined} inert={modalOpen || undefined}>
-      <button id="recent-action-trigger" className="recent-action" onClick={() => setHistoryOpen(true)} aria-expanded={historyOpen} aria-controls="action-history-dialog" aria-haspopup="dialog">
-        <span>Recent action</span><strong>{recentAction}</strong><b aria-hidden="true">⌄</b>
-      </button>
-      <div className="game-meta"><span className="dealer-mini">D</span><span>Hand 018</span><button id="host-controls-trigger" className="host-control-trigger" onClick={() => setControlsOpen(true)} aria-label="Open host controls" aria-controls="host-controls-dialog" aria-haspopup="dialog" disabled={role !== "host"}>☷</button></div>
-      <SeatMap players={playersWithState} mode="game" seatCount={tableSeatCount} />
-      <section className={`status-zone ${handState === "turn" && connection === "connected" ? "is-active" : ""}`} aria-live="polite" aria-atomic="true">
-        <span>{gameDetails.heading}</span><p>{gameDetails.copy}</p>
-        {gameDetails.recoveryAction && <button className="status-action" onClick={restoreMockState}>{gameDetails.recoveryAction}</button>}
-      </section>
-      <div className="action-dock" aria-label="Mock gameplay controls">
-        <button className="button button--burgundy" disabled={gameDetails.controlsDisabled} onClick={() => commitMockAction("Maya folded")}>Fold</button>
-        <button className="button button--primary" disabled={gameDetails.controlsDisabled} onClick={() => commitMockAction("Maya called 40")}>Call 40</button>
-        <button className="button button--gold" disabled={gameDetails.controlsDisabled} onClick={() => commitMockAction("Maya raised to 120")}>Raise</button>
-      </div>
-      <button className="prototype-toggle" onClick={() => setDemoOpen(!demoOpen)} aria-expanded={demoOpen}>Prototype state {demoOpen ? "−" : "+"}</button>
-      {demoOpen && <DemoControls role={role} setRole={setRole} handState={handState} setHandState={setHandState} connection={connection} setConnection={setConnection} seatCount={tableSeatCount} onSeatCountChange={setTableSeatCount} />}
-      {notice && <NoticeToast notice={notice} dismiss={dismissNotice} />}
-    </main>
-    {historyOpen && <HistoryPanel history={history} close={() => setHistoryOpen(false)} />}
-    {controlsOpen && <HostControls close={() => setControlsOpen(false)} paused={handState === "paused"} onPause={() => { setHandState(handState === "paused" ? "waiting" : "paused"); setRecentAction(handState === "paused" ? "Table resumed by Alex" : "Table paused by Alex"); }} />}
-    </>
-  );
+  return <main className="app-shell start-screen"><div className="safe-wrap"><Brand /><Frame className="waiting-card"><h3>Table unavailable</h3><p>The table session could not be restored.</p><button className="button button--primary button--full" onClick={() => setScreen("start")}>Return to start</button></Frame></div></main>;
 }
 
 function CanonicalGameplay({ snapshot, onCommand, onBack, notice, setNotice }: { snapshot: CanonicalSnapshot; onCommand: (type: string, args?: Record<string, unknown>) => Promise<CanonicalSnapshot | undefined>; onBack: () => void; notice: string; setNotice: (notice: string) => void }) {
-  const [amount, setAmount] = useState(""); const [winnerSelections, setWinnerSelections] = useState<Record<string, string[]>>(snapshot.hand?.pendingWinners ?? {}); const [adminOpen, setAdminOpen] = useState(false);
+  const [amount, setAmount] = useState(""); const [adminOpen, setAdminOpen] = useState(false);
   const manageable = snapshot.players.filter((player) => ["active", "sitting_out"].includes(player.status));
   const [managedPlayerId, setManagedPlayerId] = useState(manageable.find((player) => player.role !== "host")?.playerId ?? manageable[0]?.playerId ?? "");
   const managedPlayer = manageable.find((player) => player.playerId === managedPlayerId);
@@ -436,21 +313,21 @@ function CanonicalGameplay({ snapshot, onCommand, onBack, notice, setNotice }: {
   const hand = snapshot.hand; const viewer = hand?.players.find((player) => player.id === snapshot.viewer.playerId); const actingPlayer = hand?.players.find((player) => player.seat === hand.actionSeat); const legalActions = snapshot.legalActions ?? []; const legal = new Set(legalActions); const potTotal = hand ? hand.street === "showdown" ? hand.pots.reduce((total, pot) => total + pot.amount, 0) : hand.players.reduce((total, player) => total + player.handCommitment, 0) : 0; const owed = viewer && hand ? Math.max(0, hand.currentBet - viewer.streetCommitment) : 0; const actingOwed = actingPlayer && hand ? Math.max(0, hand.currentBet - actingPlayer.streetCommitment) : 0; const maxTarget = viewer ? viewer.streetCommitment + viewer.stack : 0; const minTarget = getCanonicalMinTarget(hand, legalActions, snapshot.settings.bigBlind);
   const run = (type: string, args: Record<string, unknown> = {}) => void onCommand(type, args).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "That action is no longer current."));
   const confirmRun = (type: string, label: string, args: Record<string, unknown> = {}) => { if (window.confirm(label)) run(type, { ...args, confirmed: true }); };
-  const toggleWinner = (potId: string, playerId: string) => setWinnerSelections((current) => ({ ...current, [potId]: current[potId]?.includes(playerId) ? current[potId].filter((id) => id !== playerId) : [...(current[potId] ?? []), playerId] }));
+  const isShowdown = hand?.street === "showdown";
   const playerView = snapshot.players.filter((player) => player.status === "active" && player.seat !== null).map((player) => ({ name: player.name, seat: player.seat as number, local: player.playerId === snapshot.viewer.playerId, host: player.role === "host", stack: player.stack, dealer: hand?.dealerSeat === player.seat, state: hand?.players.find((item) => item.id === player.playerId)?.folded ? "folded" as const : hand?.actionSeat === player.seat ? "acting" as const : undefined }));
-  return <main className="app-shell gameplay-screen">
+  return <main className={`app-shell gameplay-screen ${isShowdown ? "gameplay-screen--showdown" : ""}`}>
     <Header title={snapshot.name} back={onBack} />
-    <div className="game-meta"><span className="dealer-mini">D</span><span>{hand ? `${hand.street} · v${snapshot.version}` : `Lobby · v${snapshot.version}`}</span><span aria-label="Canonical server state">●</span></div>
+    <div className="game-meta"><span className="dealer-mini">D</span><span>{hand ? hand.street : snapshot.status.replaceAll("_", " ")}</span><span aria-label="Connected to table">●</span></div>
     <SeatMap players={playerView} mode="game" seatCount={snapshot.seatCount} pot={potTotal} blindText={`Blinds ${snapshot.settings.smallBlind} / ${snapshot.settings.bigBlind}`} />
-    <section className="status-zone is-active" aria-live="polite" aria-atomic="true"><span>{snapshot.status === "paused_invariant" ? "Paused for review" : snapshot.status === "paused" ? "Table paused by host" : snapshot.status === "ended" ? "Game ended" : hand?.awaitingStreetConfirmation ? `Confirm physical ${hand.awaitingStreetConfirmation}` : hand?.actionSeat === viewer?.seat ? "Your turn" : hand?.street ?? snapshot.status}</span><p>{hand ? `Canonical state v${snapshot.version}; current bet ${hand.currentBet}; no speculative balances.` : "Waiting for the host to start a hand."}</p></section>
-    <div className="action-dock" aria-label="Canonical gameplay actions">
+    {!isShowdown && <section className="status-zone is-active" aria-live="polite" aria-atomic="true"><span>{snapshot.status === "paused_invariant" ? "Paused for review" : snapshot.status === "paused" ? "Table paused by host" : snapshot.status === "ended" ? "Game ended" : hand?.awaitingStreetConfirmation ? `Confirm physical ${hand.awaitingStreetConfirmation}` : hand?.actionSeat === viewer?.seat ? "Your turn" : hand?.street ?? snapshot.status}</span><p>{hand ? `Current bet ${hand.currentBet}.` : "Waiting for the host to start a hand."}</p></section>}
+    {!isShowdown && <div className="action-dock" aria-label="Gameplay actions">
       {(["fold", "check", "call", "all_in"] as const).map((type) => <button key={type} className={`button ${type === "fold" ? "button--burgundy" : type === "check" ? "button--primary" : "button--gold"}`} disabled={!legal.has(type)} onClick={() => run(type)}>{type === "all_in" ? "All in" : type === "call" ? `Call ${owed}` : type}</button>)}
-    </div>
-    <div className="two-up"><label className="field-label" htmlFor="canonical-amount">Amount <input id="canonical-amount" type="number" min={minTarget} max={maxTarget} value={amount} onChange={(event) => setAmount(event.target.value)} disabled={!legal.has("bet_to") && !legal.has("raise_to")} /></label><button className="button button--primary" disabled={(!legal.has("bet_to") && !legal.has("raise_to")) || !Number.isSafeInteger(Number(amount)) || Number(amount) < minTarget || Number(amount) > maxTarget} onClick={() => run(legal.has("raise_to") ? "raise_to" : "bet_to", { amount: Number(amount) })}>{legal.has("raise_to") ? "Raise to" : "Bet to"}</button></div>
-    <div className="two-up">{legal.has("start_hand") && <button className="button button--primary" onClick={() => run("start_hand")}>Start hand</button>}{legal.has("confirm_flop") && <button className="button button--primary" onClick={() => run("confirm_flop")}>Confirm flop</button>}{legal.has("confirm_turn") && <button className="button button--primary" onClick={() => run("confirm_turn")}>Confirm turn</button>}{legal.has("confirm_river") && <button className="button button--primary" onClick={() => run("confirm_river")}>Confirm river</button>}{legal.has("host_resolve_actor") && <button className="button button--burgundy" onClick={() => run("host_resolve_actor", { resolution: actingOwed ? "fold" : "check" })}>{actingOwed ? "Resolve fold" : "Resolve check"}</button>}</div>
-    {hand?.street === "showdown" && <Frame className="waiting-card"><h3>Showdown</h3>{hand.pots.map((pot) => <fieldset key={pot.id}><legend>{pot.id} · {pot.amount}</legend>{pot.eligiblePlayerIds.map((id) => <label key={id}><input type="checkbox" checked={winnerSelections[pot.id]?.includes(id) ?? false} onChange={() => toggleWinner(pot.id, id)} />{snapshot.players.find((player) => player.playerId === id)?.name ?? id}</label>)}<button className="button button--small" disabled={!winnerSelections[pot.id]?.length} onClick={() => run("select_pot_winners", { potId: pot.id, winnerIds: winnerSelections[pot.id] })}>Select winners</button></fieldset>)}{legal.has("confirm_settlement") && <button className="button button--primary button--full" onClick={() => run("confirm_settlement")}>Confirm settlement</button>}</Frame>}
+    </div>}
+    {!isShowdown && <div className="two-up"><label className="field-label" htmlFor="canonical-amount">Amount <input id="canonical-amount" type="number" min={minTarget} max={maxTarget} value={amount} onChange={(event) => setAmount(event.target.value)} disabled={!legal.has("bet_to") && !legal.has("raise_to")} /></label><button className="button button--primary" disabled={(!legal.has("bet_to") && !legal.has("raise_to")) || !Number.isSafeInteger(Number(amount)) || Number(amount) < minTarget || Number(amount) > maxTarget} onClick={() => run(legal.has("raise_to") ? "raise_to" : "bet_to", { amount: Number(amount) })}>{legal.has("raise_to") ? "Raise to" : "Bet to"}</button></div>}
+    {!isShowdown && <div className="two-up">{legal.has("start_hand") && <button className="button button--primary" onClick={() => run("start_hand")}>Start hand</button>}{legal.has("confirm_flop") && <button className="button button--primary" onClick={() => run("confirm_flop")}>Confirm flop</button>}{legal.has("confirm_turn") && <button className="button button--primary" onClick={() => run("confirm_turn")}>Confirm turn</button>}{legal.has("confirm_river") && <button className="button button--primary" onClick={() => run("confirm_river")}>Confirm river</button>}{legal.has("host_resolve_actor") && <button className="button button--burgundy" onClick={() => run("host_resolve_actor", { resolution: actingOwed ? "fold" : "check" })}>{actingOwed ? "Resolve fold" : "Resolve check"}</button>}</div>}
+    {isShowdown && hand && <SettlementSheet hand={hand} players={snapshot.players} legal={legal} onSave={(potId, winnerIds) => run("select_pot_winners", { potId, winnerIds })} onConfirm={() => run("confirm_settlement")} />}
     {snapshot.summary && <Frame className="waiting-card"><span className="eyebrow">Final counter summary</span><h3>Game complete</h3><ul>{snapshot.summary.players.map((player) => <li key={player.playerId}>{player.name}: {player.stack.toLocaleString("en-CA")}</li>)}</ul></Frame>}
-    {snapshot.viewer.role === "host" && snapshot.status !== "ended" && <button id="canonical-host-controls-trigger" className="host-control-trigger canonical-host-control-trigger" onClick={() => setAdminOpen(true)} aria-label="Open canonical host controls" aria-controls="canonical-host-controls-dialog" aria-haspopup="dialog">☷</button>}
+    {snapshot.viewer.role === "host" && snapshot.status !== "ended" && <button id="canonical-host-controls-trigger" className="host-control-trigger canonical-host-control-trigger" onClick={() => setAdminOpen(true)} aria-label="Open host controls" aria-controls="canonical-host-controls-dialog" aria-haspopup="dialog">☷</button>}
     {adminOpen && <Modal close={() => setAdminOpen(false)} id="canonical-host-controls-dialog" labelId="canonical-host-controls-title"><Frame className="host-controls"><div className="panel-header"><div><span className="role-badge">Host</span><h2 id="canonical-host-controls-title">Table controls</h2></div><button className="icon-button" onClick={() => setAdminOpen(false)} aria-label="Close host controls">×</button></div>
       <div className="two-up">{legal.has("pause_game") && <button className="button button--secondary" onClick={() => run("pause_game")}>Pause table</button>}{legal.has("resume_game") && <button className="button button--secondary" onClick={() => run("resume_game")}>Resume table</button>}{legal.has("undo_latest") && <button className="button button--burgundy" onClick={() => confirmRun("undo_latest", "Undo the latest safe action?")}>Undo latest</button>}{legal.has("cancel_hand") && <button className="button button--burgundy" onClick={() => confirmRun("cancel_hand", "Cancel this hand and restore its reviewed starting state?")}>Cancel hand</button>}</div>
       <label className="field-label" htmlFor="managed-player">Player<select id="managed-player" value={managedPlayerId} onChange={(event) => { setManagedPlayerId(event.target.value); const player = manageable.find((item) => item.playerId === event.target.value); setCorrectedStack(String(player?.stack ?? 0)); }}>{manageable.map((player) => <option key={player.playerId} value={player.playerId}>{player.name} · {player.status.replace("_", " ")}</option>)}</select></label>
@@ -562,27 +439,4 @@ function Modal({ children, close, id, labelId }: { children: React.ReactNode; cl
   }, [close]);
 
   return <div className="overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}><div id={id} ref={dialogRef} className="dialog-surface" role="dialog" aria-modal="true" aria-labelledby={labelId}>{children}</div></div>;
-}
-
-function HistoryPanel({ history, close }: { history: string[]; close: () => void }) {
-  return <Modal close={close} id="action-history-dialog" labelId="action-history-title"><Frame className="pull-down"><div className="panel-header"><div><span className="eyebrow">Hand 018</span><h2 id="action-history-title">Action history</h2></div><button className="icon-button" onClick={close} aria-label="Close history">×</button></div><ol>{history.map((item, index) => <li key={`${item}-${index}`}><span>{index === 0 ? "Now" : `Event ${history.length - index}`}</span>{item}</li>)}</ol></Frame></Modal>;
-}
-
-function HostControls({ close, paused, onPause }: { close: () => void; paused: boolean; onPause: () => void }) {
-  const groups = [["Game", [paused ? "Resume table" : "Pause table", "Undo last action"]], ["Players", ["Manage players", "Correct a stack"]], ["Settings", ["Change blinds", "Move dealer"]]];
-  return <Modal close={close} id="host-controls-dialog" labelId="host-controls-title"><Frame className="host-controls"><div className="panel-header"><div><span className="role-badge">Host</span><h2 id="host-controls-title">Table controls</h2></div><button className="icon-button" onClick={close} aria-label="Close host controls">×</button></div>{groups.map(([label, actions]) => <section key={label as string}><h3>{label as string}</h3>{(actions as string[]).map((action) => <button className="control-row" key={action} onClick={action.includes("Pause") || action.includes("Resume") ? onPause : undefined}>{action}<span aria-hidden="true">›</span></button>)}</section>)}<div className="danger-group"><button>Cancel hand</button><button>End game</button></div></Frame></Modal>;
-}
-
-function DemoControls({ role, setRole, handState, setHandState, connection, setConnection, seatCount, onSeatCountChange }: { role: Role; setRole: (role: Role) => void; handState: HandState; setHandState: (state: HandState) => void; connection: Connection; setConnection: (state: Connection) => void; seatCount: number; onSeatCountChange: (count: number) => void }) {
-  return <Frame className="demo-controls"><p>This local switcher demonstrates UI variants only; it does not execute poker rules or send table commands.</p><div><span>Role</span>{(["host", "player"] as Role[]).map((item) => <button key={item} className={role === item ? "is-picked" : ""} onClick={() => setRole(item)}>{item}</button>)}</div><div><span>Table state</span>{gameplayStates.map((item) => <button key={item} className={handState === item ? "is-picked" : ""} onClick={() => setHandState(item as HandState)}>{item === "allIn" ? "all in" : item === "sittingOut" ? "sitting out" : item}</button>)}</div><div><span>Connection</span>{connectionStates.map((item) => <button key={item} className={connection === item ? "is-picked" : ""} onClick={() => setConnection(item as Connection)}>{item}</button>)}</div><div><span>Seat layout</span>{[2, 3, 4, 5, 6, 7, 8].map((count) => <button key={count} className={seatCount === count ? "is-picked" : ""} onClick={() => onSeatCountChange(count)}>{count}</button>)}</div></Frame>;
-}
-
-function LobbyPreviewControls({ state, setState, seatCount, onSeatCountChange }: { state: LobbyState; setState: (state: LobbyState) => void; seatCount: number; onSeatCountChange: (count: number) => void }) {
-  return (
-    <Frame className="lobby-preview">
-      <p>Static review variants only. These examples do not decide whether production tables allow every size or only selected presets.</p>
-      <div><span>Lobby state</span>{lobbyStates.map((item) => <button key={item} className={state === item ? "is-picked" : ""} onClick={() => setState(item as LobbyState)}>{item === "closed" ? "closed / expired" : item}</button>)}</div>
-      <div><span>Seat layout</span>{[2, 3, 4, 5, 6, 7, 8].map((count) => <button key={count} className={seatCount === count ? "is-picked" : ""} onClick={() => onSeatCountChange(count)}>{count} seats</button>)}</div>
-    </Frame>
-  );
 }
