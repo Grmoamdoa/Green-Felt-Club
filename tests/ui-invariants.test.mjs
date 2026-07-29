@@ -53,13 +53,18 @@ test("canonical gameplay shows every player the live table and committed live po
   assert.match(join, /function PlayerTableMap/);
   assert.match(join, /projectTableSeats/);
   assert.match(join, /gameplay-screen gameplay-screen--player/);
+  assert.match(join, /const activeHand = Boolean/);
+  assert.match(join, /betweenHands && can\.has\("request_top_up"\)/);
+  assert.match(join, /game-meta game-meta--player/);
   assert.match(join, /<div key=\{seat\} className=\{`seat-plaque/);
   assert.match(join, /hand\.players\.reduce\(\(total, player\) => total \+ player\.handCommitment, 0\)/);
   assert.match(join, /Waiting for the host to start a hand/);
   assert.match(page, /hand\.street === "showdown" \? hand\.pots\.reduce/);
   assert.match(page, /hand\.players\.reduce\(\(total, player\) => total \+ player\.handCommitment, 0\)/);
-  assert.match(css, /\.gameplay-screen--player \{ grid-template-rows:auto minmax\(260px, 1fr\) auto auto auto; \}/);
-  assert.match(css, /\.gameplay-screen--player \.table-map \{ height:100%; min-height:260px; \}/);
+  assert.match(css, /\.gameplay-screen--player \{ grid-template-rows:auto auto auto auto auto; height:auto; min-height:100dvh; overflow-y:auto;/);
+  assert.match(css, /\.gameplay-screen--player \.table-map \{ width:min\(100%, 390px\); aspect-ratio:1; height:auto; min-height:0; justify-self:center; \}/);
+  assert.match(css, /\.gameplay-screen--player \.action-dock \{ grid-template-columns:repeat\(4, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /\.gameplay-screen--player \.seat-plaque \{ inline-size:clamp\(36px, 11\.5vw, 51px\); min-height:30px;/);
   assert.match(css, /inline-size:clamp\(68px, 23vw, 102px\)/);
 });
 
