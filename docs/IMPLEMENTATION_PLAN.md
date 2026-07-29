@@ -54,7 +54,7 @@ Last updated: 2026-07-28
 
 ## Next work
 
-- 2026-07-29: Reworked the non-host gameplay surface after annotated device screenshots exposed overflow and disconnected controls. Active-hand controls and between-hand top-up controls are mutually exclusive; the player screen scrolls instead of clipping; its table header is simplified; the four actions share one row; plaques are half-size on phone; and the table map is width-driven with a square aspect ratio, preventing vertical stretch when controls change. Build, lint, TypeScript, and focused UI checks pass. Next: publish and repeat the annotated mobile path.
+- 2026-07-29: Reworked and published the non-host gameplay surface as Sites version 10 after annotated device screenshots exposed overflow and disconnected controls. Active-hand controls and between-hand top-up controls are mutually exclusive; the player screen scrolls instead of clipping; its table header is simplified; the four actions share one row; plaques are half-size on phone; and the table map is width-driven with a square aspect ratio, preventing vertical stretch when controls change. Build, lint, TypeScript, and focused UI checks pass. Next: repeat the annotated mobile path on a physical player phone.
 
 - 2026-07-28: Corrected and published the player table layout as Sites version 9 after device testing found that the inherited host gameplay grid collapsed the player table row. The player now uses a table-first grid with a guaranteed responsive table height; its plaques are stable-width, non-disabled display elements so names and stacks stay aligned and fully visible. Next: confirm the corrected player table on a physical phone as part of the existing game-night acceptance run.
 
