@@ -36,18 +36,26 @@ export function clearCookie(tableId: string) { return `${tableCookie(tableId)}=;
 export function createCode() { const bytes = new Uint8Array(4); crypto.getRandomValues(bytes); return Array.from(bytes, (value) => alphabet[value % alphabet.length]).join(""); }
 export function sameOrigin(request: Request) { const origin = request.headers.get("origin"); return Boolean(origin) && origin === new URL(request.url).origin; }
 export async function authenticate(request: Request, tableId: string) {
-  await expire(tableId);
+  const d1 = db(); const timestamp = now(); const retentionCutoff = new Date(Date.now() - 7 * 86400000).toISOString();
   const token = cookie(request, tableCookie(tableId));
-  if (!token) return null;
-  const row = await db().prepare("SELECT session_id, table_id, player_id, role, csrf_hash, csrf_ciphertext FROM sessions WHERE table_id = ? AND token_hash = ? AND revoked_at IS NULL").bind(tableId, await hash(token ?? "")).first<Session>();
+  if (!token) {
+    await d1.batch([
+      d1.prepare("UPDATE tables SET status = 'expired', updated_at = ? WHERE table_id = ? AND status IN ('lobby_open','lobby_locked','playing','paused','paused_invariant') AND expires_at <= ?").bind(timestamp, tableId, timestamp),
+      d1.prepare("DELETE FROM tables WHERE table_id = ? AND status = 'ended' AND ended_at IS NOT NULL AND ended_at <= ?").bind(tableId, retentionCutoff),
+    ]);
+    return null;
+  }
+  const tokenHash = await hash(token);
+  const results = await d1.batch([
+    d1.prepare("UPDATE tables SET status = 'expired', updated_at = ? WHERE table_id = ? AND status IN ('lobby_open','lobby_locked','playing','paused','paused_invariant') AND expires_at <= ?").bind(timestamp, tableId, timestamp),
+    d1.prepare("DELETE FROM tables WHERE table_id = ? AND status = 'ended' AND ended_at IS NOT NULL AND ended_at <= ?").bind(tableId, retentionCutoff),
+    d1.prepare("SELECT s.session_id, s.table_id, s.player_id, s.role, s.csrf_hash, s.csrf_ciphertext FROM sessions s LEFT JOIN players p ON p.player_id=s.player_id AND p.table_id=s.table_id WHERE s.table_id=? AND s.token_hash=? AND s.revoked_at IS NULL AND (s.player_id IS NULL OR p.status IN ('active','sitting_out')) LIMIT 1").bind(tableId, tokenHash),
+    d1.prepare("UPDATE sessions SET last_seen_at=? WHERE table_id=? AND token_hash=? AND revoked_at IS NULL AND (player_id IS NULL OR EXISTS (SELECT 1 FROM players WHERE players.player_id=sessions.player_id AND players.table_id=sessions.table_id AND players.status IN ('active','sitting_out')))").bind(timestamp, tableId, tokenHash),
+  ]);
+  const row = ((results[2] as D1Result<Session>).results?.[0] ?? null) as Session | null;
   if (row) {
-    // Sitting out retains the player's authenticated seat and may be returned by the
-    // host between hands. Removed/left players deliberately lose their session.
-    const active = row.player_id ? await db().prepare("SELECT 1 FROM players WHERE player_id=? AND table_id=? AND status IN ('active','sitting_out')").bind(row.player_id, tableId).first() : true;
-    if (!active) return null;
     try { row.csrf_token = await unseal(row.csrf_ciphertext); } catch { return null; }
   }
-  if (row) await db().prepare("UPDATE sessions SET last_seen_at = ? WHERE session_id = ?").bind(now(), row.session_id).run();
   return row ?? null;
 }
 export async function requireMutation(request: Request, tableId: string) {
@@ -59,15 +67,25 @@ export async function requireMutation(request: Request, tableId: string) {
   return { session };
 }
 export async function expire(tableId: string) {
-  const timestamp = now();
-  await db().prepare("UPDATE tables SET status = 'expired', updated_at = ? WHERE table_id = ? AND status IN ('lobby_open','lobby_locked','playing','paused','paused_invariant') AND expires_at <= ?").bind(timestamp, tableId, timestamp).run();
-  const retentionCutoff = new Date(Date.now() - 7 * 86400000).toISOString();
-  await db().prepare("DELETE FROM tables WHERE table_id = ? AND status = 'ended' AND ended_at IS NOT NULL AND ended_at <= ?").bind(tableId, retentionCutoff).run();
+  const d1 = db(); const timestamp = now(); const retentionCutoff = new Date(Date.now() - 7 * 86400000).toISOString();
+  await d1.batch([
+    d1.prepare("UPDATE tables SET status = 'expired', updated_at = ? WHERE table_id = ? AND status IN ('lobby_open','lobby_locked','playing','paused','paused_invariant') AND expires_at <= ?").bind(timestamp, tableId, timestamp),
+    d1.prepare("DELETE FROM tables WHERE table_id = ? AND status = 'ended' AND ended_at IS NOT NULL AND ended_at <= ?").bind(tableId, retentionCutoff),
+  ]);
 }
 export async function getTable(tableId: string) { return db().prepare("SELECT * FROM tables WHERE table_id = ?").bind(tableId).first<TableRow>(); }
 export async function players(tableId: string) { return db().prepare("SELECT player_id, seat_number, display_name, role, status, stack FROM players WHERE table_id = ? ORDER BY seat_number NULLS LAST, player_id").bind(tableId).all<Record<string, unknown>>(); }
 export async function snapshot(table: TableRow, session: Session | null, playerRows?: Record<string, unknown>[], eventRowsOverride?: Record<string, unknown>[]) {
-  const list = (playerRows ?? (await players(table.table_id)).results).map((p) => ({ playerId: p.player_id, seat: p.seat_number, name: p.display_name, role: p.role, status: p.status, stack: p.stack }));
+  let resolvedPlayers = playerRows; let resolvedEvents = eventRowsOverride;
+  if (!resolvedPlayers || !resolvedEvents) {
+    const d1 = db(); const statements: D1PreparedStatement[] = [];
+    if (!resolvedPlayers) statements.push(d1.prepare("SELECT player_id, seat_number, display_name, role, status, stack FROM players WHERE table_id = ? ORDER BY seat_number NULLS LAST, player_id").bind(table.table_id));
+    if (!resolvedEvents) statements.push(d1.prepare("SELECT sequence, state_version, type, actor_player_id, affected_player_id, payload_json, created_at FROM events WHERE table_id = ? ORDER BY sequence DESC LIMIT 20").bind(table.table_id));
+    const results = await d1.batch(statements); let resultIndex = 0;
+    if (!resolvedPlayers) resolvedPlayers = ((results[resultIndex++] as D1Result<Record<string, unknown>>).results ?? []) as Record<string, unknown>[];
+    if (!resolvedEvents) resolvedEvents = [...(((results[resultIndex] as D1Result<Record<string, unknown>>).results ?? []) as Record<string, unknown>[])].reverse();
+  }
+  const list = (resolvedPlayers ?? []).map((p) => ({ playerId: p.player_id, seat: p.seat_number, name: p.display_name, role: p.role, status: p.status, stack: p.stack }));
   const base = JSON.parse(String(table.snapshot_json ?? "{}"));
   const hand = base.hand ?? null;
   const viewerPlayer = session?.player_id ? list.find((player) => player.playerId === session.player_id) : null;
@@ -95,12 +113,11 @@ export async function snapshot(table: TableRow, session: Session | null, playerR
       hostActions.push("rotate_host_recovery");
     }
   }
-  const eventRows = eventRowsOverride ?? (await db().prepare("SELECT sequence, state_version, type, actor_player_id, affected_player_id, payload_json, created_at FROM events WHERE table_id = ? ORDER BY sequence DESC LIMIT 20").bind(table.table_id).all<Record<string, unknown>>()).results.reverse();
+  const eventRows = resolvedEvents ?? [];
   const topUpRequests = base.admin?.topUpRequests ?? {};
   const visibleTopUps = session?.role === "host" ? topUpRequests : session?.player_id && topUpRequests[session.player_id] ? { [session.player_id]: topUpRequests[session.player_id] } : {};
   return { schemaVersion: 1, tableId: table.table_id, code: table.code, name: table.name, status: table.status, version: table.state_version, seatCount: table.seat_count, settings: { startingStack: table.starting_stack, smallBlind: table.small_blind, bigBlind: table.big_blind }, viewer: { sessionId: session?.session_id ?? "", role: session?.role ?? "player", playerId: session?.player_id ?? null, csrfToken: session?.csrf_token ?? "" }, players: list, hand, summary: base.summary ?? null, management: { topUpRequests: visibleTopUps }, legalActions: [...playerActions, ...hostActions], recentEvents: eventRows.map((e) => ({ sequence: e.sequence, stateVersion: e.state_version, type: e.type, actorPlayerId: e.actor_player_id, affectedPlayerId: e.affected_player_id, payload: JSON.parse(String(e.payload_json)), createdAt: e.created_at })), createdAt: table.created_at, updatedAt: table.updated_at, expiresAt: table.expires_at };
 }
-export function etag(version: number) { return `"v${version}"`; }
 export function commandHash(value: unknown) { return JSON.stringify(value); }
 export async function limiter(request: Request, kind: "lookup" | "join") {
   const identity = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "anonymous";

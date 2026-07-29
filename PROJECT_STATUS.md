@@ -21,13 +21,13 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 10 is public at access revision 4 and includes the corrected player table/action layout. Multi-device testing exposed player convergence/recovery gaps and noticeable action propagation delay. A production latency audit found that the latest 100 conditional state requests all returned `200` rather than `304`, with 651 ms median Worker wall time, because deployed weak ETags are exact-compared against strong tags. The one-second gameplay timer starts after that request completes, producing an effective median refresh cycle of about 1.65 seconds. The release remains pending the narrow latency/convergence correction, repeat multiplayer testing, and owner physical portrait-phone/game-night acceptance.
+Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 11, built from commit `8d93fa61779d838cdbbef6542e5b2c1464b252fd`, is public at access revision 4 and contains the latest multiplayer UX and Showdown work. The narrow latency fast path is implemented and fully regression-tested on the isolated `codex/latency-fast-path` worktree branch: conditional polling now accepts weak validators, independent D1 reads are batched without changing CAS or authorization boundaries, and the one-second poll cadence is measured start-to-start. This branch is intentionally not published yet; repeat deployed percentile measurement, multi-device testing, and owner physical portrait-phone/game-night acceptance remain.
 
 ## Next actions
 
-1. Implement and regression-test the narrow latency fast path: weak ETag matching, batched D1 reads with unchanged security/CAS semantics, and start-to-start poll scheduling.
-2. Repeat the multi-device convergence and action-latency exercise against the corrected build.
-3. After explicit publication approval, the owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
+1. Review and explicitly approve publication of `codex/latency-fast-path`.
+2. Repeat the production percentile and multi-device convergence/action-latency exercise against the corrected build.
+3. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -44,6 +44,7 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 
 
 ## Change log
 
+- 2026-07-29: Published the latest completed gameplay/Showdown release as public Sites version 11 from commit `8d93fa61779d838cdbbef6542e5b2c1464b252fd`. Created the isolated `codex/latency-fast-path` worktree and implemented standards-compliant weak ETag matching, start-to-start polling, and batched D1 authentication, snapshot, and command preflight reads. The ordinary accepted-command path drops from roughly eleven D1 crossings to three; an unchanged state poll uses two and a changed poll uses three. Build, lint, TypeScript, 53 focused tests, and Milestone 2/4/5/6 verification all pass. The latency branch has not been published.
 - 2026-07-29: Audited the deployed multiplayer pipeline. The latest 100 conditional state polls were all full `200` responses (651 ms median, 686 ms p90, 4 ms median CPU) because weak client ETags do not match the route's exact strong-tag comparison. The post-response one-second timer makes the median gameplay refresh cycle about 1.65 seconds, while an accepted gameplay command performs roughly eleven sequential D1 calls before replying. The next low-risk correction is standards-compliant ETag matching, D1 read batching, and start-to-start polling; no source release or production change was made during the audit.
 - 2026-07-28: Initial consolidated project package created.
 - 2026-07-28: Implemented local Milestone 1 static phone prototype with code-native UI, generated QR, mocked state variants, viewer-relative seat anchoring, accessible modal overlays, and concept-image source-reference tests. Public deployment and the deployed Sites compatibility spike remain deferred.
