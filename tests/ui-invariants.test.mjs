@@ -48,6 +48,16 @@ test("refresh restoration uses the canonical session snapshot without persisting
   assert.match(join, /SESSION_REQUIRED|TABLE_EXPIRED/);
 });
 
+test("canonical gameplay shows every player the live table and committed live pot", async () => {
+  const [page, join] = await Promise.all([source("app/page.tsx"), source("app/join/[code]/JoinClient.tsx")]);
+  assert.match(join, /function PlayerTableMap/);
+  assert.match(join, /projectTableSeats/);
+  assert.match(join, /hand\.players\.reduce\(\(total, player\) => total \+ player\.handCommitment, 0\)/);
+  assert.match(join, /Waiting for the host to start a hand/);
+  assert.match(page, /hand\.street === "showdown" \? hand\.pots\.reduce/);
+  assert.match(page, /hand\.players\.reduce\(\(total, player\) => total \+ player\.handCommitment, 0\)/);
+});
+
 test("the two-to-eight seat picker keeps four safe-width targets per narrow row", async () => {
   const css = await source("app/globals.css");
   assert.match(css, /\.seat-picker--range \{ grid-template-columns:repeat\(4, minmax\(44px, 1fr\)\); \}/);
