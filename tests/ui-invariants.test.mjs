@@ -49,13 +49,18 @@ test("refresh restoration uses the canonical session snapshot without persisting
 });
 
 test("canonical gameplay shows every player the live table and committed live pot", async () => {
-  const [page, join] = await Promise.all([source("app/page.tsx"), source("app/join/[code]/JoinClient.tsx")]);
+  const [page, join, css] = await Promise.all([source("app/page.tsx"), source("app/join/[code]/JoinClient.tsx"), source("app/globals.css")]);
   assert.match(join, /function PlayerTableMap/);
   assert.match(join, /projectTableSeats/);
+  assert.match(join, /gameplay-screen gameplay-screen--player/);
+  assert.match(join, /<div key=\{seat\} className=\{`seat-plaque/);
   assert.match(join, /hand\.players\.reduce\(\(total, player\) => total \+ player\.handCommitment, 0\)/);
   assert.match(join, /Waiting for the host to start a hand/);
   assert.match(page, /hand\.street === "showdown" \? hand\.pots\.reduce/);
   assert.match(page, /hand\.players\.reduce\(\(total, player\) => total \+ player\.handCommitment, 0\)/);
+  assert.match(css, /\.gameplay-screen--player \{ grid-template-rows:auto minmax\(260px, 1fr\) auto auto auto; \}/);
+  assert.match(css, /\.gameplay-screen--player \.table-map \{ height:100%; min-height:260px; \}/);
+  assert.match(css, /inline-size:clamp\(68px, 23vw, 102px\)/);
 });
 
 test("the two-to-eight seat picker keeps four safe-width targets per narrow row", async () => {
