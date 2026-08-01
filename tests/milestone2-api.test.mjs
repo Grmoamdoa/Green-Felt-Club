@@ -30,12 +30,18 @@ async function expireLocal(tableId) {
 test("Milestone 2 API matrix: eight isolated jars and deterministic races", { skip: !base }, async () => {
   const created = await create("Integration Table", crypto.randomUUID());
   const { host } = created;
+  const extendedName = await create("A Bachelor's Last Poker Night", crypto.randomUUID(), 3);
+  assert.equal(extendedName.body.snapshot.name, "A Bachelor's Last Poker Night");
+  const tooLongTableName = await call("/api/tables", { method: "POST", extraHeaders: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ tableName: "T".repeat(49), hostName: "Host", seatCount: 3, startingStack: 1000, smallBlind: 10, bigBlind: 20, hostMode: "seated" }) }, jar());
+  assert.equal(tooLongTableName.body.code, "BAD_REQUEST"); assert.match(tooLongTableName.body.message, /Table name must be 48 characters or fewer/);
+  const tooLongHostName = await call("/api/tables", { method: "POST", extraHeaders: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ tableName: "Valid", hostName: "H".repeat(25), seatCount: 3, startingStack: 1000, smallBlind: 10, bigBlind: 20, hostMode: "seated" }) }, jar());
+  assert.equal(tooLongHostName.body.code, "BAD_REQUEST"); assert.match(tooLongHostName.body.message, /Host name must be 24 characters or fewer/);
   const joinPage = await fetch(created.body.joinUrl); assert.equal(joinPage.status, 200); assert.match(await joinPage.text(), /lowest available seat/i);
   assert.equal(new URL(created.body.joinUrl).pathname, `/join/${created.body.snapshot.code}`);
   const replay = await call("/api/tables", { method: "POST", extraHeaders: { "Content-Type": "application/json", "Idempotency-Key": created.key }, body: JSON.stringify({ tableName: "Different Table", hostName: "Host", seatCount: 8, startingStack: 1000, smallBlind: 10, bigBlind: 20, hostMode: "seated" }) }, jar());
   assert.equal(replay.body.code, "DUPLICATE_KEY_MISMATCH");
   const sameKey = crypto.randomUUID(); const first = await create("Replay Table", sameKey); const replayJar = jar(); const replayed = await call("/api/tables", { method: "POST", extraHeaders: { "Content-Type": "application/json", "Idempotency-Key": sameKey }, body: JSON.stringify({ tableName: "Replay Table", hostName: "Host", seatCount: 8, startingStack: 1000, smallBlind: 10, bigBlind: 20, hostMode: "seated" }) }, replayJar);
-  assert.equal(replayed.body.replayed, true); assert.equal("recoveryCapability" in replayed.body, false); assert.equal(replayed.body.snapshot.tableId, first.body.snapshot.tableId); const replayRefresh = await call(`/api/tables/${first.body.snapshot.tableId}/state`, {}, replayJar); assert.equal(replayRefresh.response.status, 200);
+  assert.equal(replayed.body.replayed, true); assert.equal(replayed.body.recoveryCapability, first.body.recoveryCapability); assert.equal(replayed.body.snapshot.tableId, first.body.snapshot.tableId); const replayRefresh = await call(`/api/tables/${first.body.snapshot.tableId}/state`, {}, replayJar); assert.equal(replayRefresh.response.status, 200);
   const tableId = created.body.snapshot.tableId; const jars = [host]; const players = [];
   for (let i = 0; i < 5; i++) { const playerJar = jar(); const joined = await call(`/api/tables/${tableId}/join`, { method: "POST", extraHeaders: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `Player ${i + 1}` }) }, playerJar); assert.equal(joined.response.status, 201); players.push({ jar: playerJar, csrf: joined.body.snapshot.viewer.csrfToken }); jars.push(playerJar); }
   const lookupJar = jar(); const lookup = await call(`/api/tables/lookup?code=${created.body.snapshot.code}`, {}, lookupJar); assert.equal(lookup.body.joinable, true);

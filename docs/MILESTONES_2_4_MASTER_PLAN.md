@@ -92,7 +92,7 @@ Gameplay commands: `start_hand`, `check`, `call`, `bet_to`, `raise_to`, `all_in`
 - Session tokens use `crypto.getRandomValues`, base64url encoding, and SHA-256 hashing with constant-time comparisons where comparison occurs in application code.
 - The session cookie is table-scoped by name using an internal table-id suffix and is never accepted from request JSON or a query string.
 - CSRF uses a random per-session token stored server-side as a hash and returned only inside authenticated snapshots. Mutations require `Origin` to match the request origin and `X-GFC-CSRF` to match the session token.
-- Names are Unicode-normalized, trimmed, 1–24 grapheme-like code points, and rendered as text. Control characters are rejected. Name uniqueness is case-folded per table while active.
+- Table names are Unicode-normalized, trimmed, 1–48 characters, and rendered as text. Host/player names are Unicode-normalized, trimmed, 1–24 characters. Control characters are rejected. Name uniqueness is case-folded per table while active.
 - Code lookup and join use a D1-backed fixed-window limiter keyed by a salted hash of client network identity where the platform supplies it. The fallback key is a privacy-preserving request fingerprint. Limits are 30 lookups and 10 joins per five minutes; `Retry-After` is returned on rejection.
 - Internal IDs are random UUIDs. Four-character table codes use an unambiguous uppercase alphabet and are retried on uniqueness collision. Codes expire with the table and are not credentials.
 

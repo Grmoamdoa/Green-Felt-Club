@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-07-29
+Last updated: 2026-08-01
 
 ## Intended state
 
@@ -21,13 +21,13 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 10 is public at access revision 4 and includes the corrected player table/action layout. Multi-device testing exposed player convergence/recovery gaps and noticeable action propagation delay. A production latency audit found that the latest 100 conditional state requests all returned `200` rather than `304`, with 651 ms median Worker wall time, because deployed weak ETags are exact-compared against strong tags. The one-second gameplay timer starts after that request completes, producing an effective median refresh cycle of about 1.65 seconds. The release remains pending the narrow latency/convergence correction, repeat multiplayer testing, and owner physical portrait-phone/game-night acceptance.
+Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 11 is public at access revision 4. The reported Create Table no-op is reproduced in production: a saved host-session restore arrives after the start screen and overwrites an explicit Create navigation; separately, a valid production create POST returned 201, while the reported `A Bachelor's Last Poker Night` request was rejected before D1 with a literal `BAD_REQUEST` because the client/server name limits had drifted. The local fix now guards late restoration, adds busy/error/retry handling with same-key idempotency, allows table names up to 48 characters, and preserves 24-character host/player limits. It is not deployed; production remains on version 11 pending the validated commit and explicit publication approval. The previously audited multiplayer convergence/latency work and owner physical portrait-phone/game-night acceptance remain outstanding.
 
 ## Next actions
 
-1. Implement and regression-test the narrow latency fast path: weak ETag matching, batched D1 reads with unchanged security/CAS semantics, and start-to-start poll scheduling.
-2. Repeat the multi-device convergence and action-latency exercise against the corrected build.
-3. After explicit publication approval, the owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
+1. Publish the validated Create Table correction only after explicit approval, then repeat the delayed-restore, long-name, cellular retry, and duplicate-tap smoke against production.
+2. Implement and regression-test the narrow latency fast path: weak ETag matching, batched D1 reads with unchanged security/CAS semantics, and start-to-start poll scheduling.
+3. Repeat the multi-device convergence and action-latency exercise against the corrected build; after that, the owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -43,6 +43,9 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-01: Diagnosed the public Sites version 11 Create Table report. Browser timing showed the home screen at `domcontentloaded` and 150 ms, then the saved host table MWHR at about 650 ms; clicking Create table during that window entered the Create screen and the delayed restore replaced it about 700 ms later. The tab had no console errors. Supervisor production evidence separately showed a valid create POST returning 201 with session/cookie/recovery data, while five reported 400 responses completed in 0–1 ms before D1; the exact user name `A Bachelor's Last Poker Night` exceeded the hidden 24-character table-name limit. No public access or deployment change was made.
+- 2026-08-01: Implemented the local correction. Host restoration applies only while the user remains on Start; Create submissions show progress, disable duplicate taps/back navigation, focus mobile-visible errors, handle network/non-JSON responses, reuse the same idempotency key on retry, and replay the encrypted recovery capability. The Create component resets its activity guard on every effect setup for StrictMode-safe retries and rejects successful responses that omit the recovery capability. Table names now allow 48 characters end-to-end; host/player names remain capped at 24 with field-specific client/server errors. Added deterministic delayed-restore/duplicate/retry/response tests and fresh-D1 long-name/replay coverage. Full build, lint, TypeScript, 57-test suite, and M2/M4/M5/M6 fresh-D1 gates pass. The correction is not deployed.
 
 - 2026-07-29: Audited the deployed multiplayer pipeline. The latest 100 conditional state polls were all full `200` responses (651 ms median, 686 ms p90, 4 ms median CPU) because weak client ETags do not match the route's exact strong-tag comparison. The post-response one-second timer makes the median gameplay refresh cycle about 1.65 seconds, while an accepted gameplay command performs roughly eleven sequential D1 calls before replying. The next low-risk correction is standards-compliant ETag matching, D1 read batching, and start-to-start polling; no source release or production change was made during the audit.
 - 2026-07-28: Initial consolidated project package created.

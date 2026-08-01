@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-07-28
+Last updated: 2026-08-01
 
 ## Intended state
 
@@ -21,11 +21,11 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 7 from commit `e570dc12be930703dc54189f8881809ac4707ca6` includes the Safari restoration, restored share-link/QR, and non-blocking notice fixes. Safari confirmed clipboard feedback clears automatically while Start Game remains unobstructed. Sites access is public at revision 4. A fresh signed-out check reached the homepage directly with HTTP 200 and received the expected 404 `TABLE_NOT_FOUND` for an unknown lookup, so testers do not need a ChatGPT account. The remaining M6 work is owner physical portrait-phone/game-night acceptance.
+Milestones 2–5 and the Milestone 6 automated gate are complete. The historical private release notes below cover Sites versions 4–7; the current public Site is version 11 from the later compatibility sequence. On 2026-08-01, production evidence isolated a Create Table client restoration race and pre-D1 validation rejection: a delayed saved-session response could overwrite explicit Create navigation, while the UI permitted a 25+ character table name that the server rejected as opaque `BAD_REQUEST`. The local correction preserves automatic restore only while the user remains on Start, accepts table names up to 48 characters while keeping host/player names at 24, returns field-specific errors, and makes create busy/retry/idempotent recovery behavior visible. The correction is committed locally but deliberately not deployed; real-device and game-night acceptance remain owner-dependent.
 
 ## Next actions
 
-1. Share the deployed join link with testers; public access is enabled and does not require ChatGPT sign-in.
+1. With explicit approval, publish the local Create Table correction and rerun delayed-restore, long-name, cellular retry, and duplicate-submit smoke checks.
 2. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
 ## Resolved product decisions
@@ -78,3 +78,4 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 
 - 2026-07-28: Fixed restored/recovered join-link reconstruction, clipboard error reporting, and blocking notices. Copy confirmations now auto-dismiss after three seconds, can be dismissed manually, and render above gameplay controls. Access remains owner-only pending an explicit owner decision.
 - 2026-07-28: Deployed the share/notice fix in private Sites version 7. Safari confirmed the restored QR and Copy Join Link control, correct clipboard success feedback, and automatic removal after three seconds without covering Start Game.
 - 2026-07-28: Enabled ongoing public testing at Sites access revision 4. After propagation, a fresh signed-out request reached the homepage with HTTP 200 and an unknown table lookup returned the expected 404 without a ChatGPT sign-in gate. Signed-in Safari remained healthy on the restored host lobby.
+- 2026-08-01: Production Create Table diagnosis and local correction completed without deployment. Exact public reproduction proved delayed saved-session restoration overwrote explicit Create navigation; supervisor logs showed five pre-D1 400 `BAD_REQUEST` responses for the long table-name input. The local fix raises table-name validation to 48 characters, retains 24-character host/player limits, adds field-level errors, guards recovery/restore races, exposes busy/error/retry state, and replays the encrypted recovery capability on same-key idempotent create replay. Build, lint, TypeScript, full tests, and fresh-D1 M2/M4/M5/M6 gates pass.

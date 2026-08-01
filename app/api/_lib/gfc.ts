@@ -4,6 +4,13 @@ export type Role = "host" | "player";
 export type TableRow = Record<string, unknown> & { table_id: string; state_version: number; status: string };
 export type Session = { session_id: string; table_id: string; player_id: string | null; role: Role; csrf_hash: string; csrf_ciphertext: string; csrf_token?: string };
 
+export class BadRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BadRequestError";
+  }
+}
+
 const encoder = new TextEncoder();
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -21,9 +28,11 @@ function runtimeSecret() { const configured = (env as unknown as Record<string, 
 async function encryptionKey() { const secret = runtimeSecret(); if (!secret) throw new Error("RUNTIME_SECRET_UNAVAILABLE"); return crypto.subtle.importKey("raw", new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(secret))), "AES-GCM", false, ["encrypt", "decrypt"]); }
 export async function seal(value: string) { const iv = new Uint8Array(12); crypto.getRandomValues(iv); const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await encryptionKey(), encoder.encode(value))); const output = new Uint8Array(iv.length + encrypted.length); output.set(iv); output.set(encrypted, iv.length); return base64url(output); }
 export async function unseal(value: string) { const bytes = fromBase64url(value); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, await encryptionKey(), bytes.slice(12))); }
-export function normalizeName(value: unknown) {
+export function normalizeName(value: unknown, label = "Name", maxLength = 24) {
   const name = String(value ?? "").normalize("NFC").trim();
-  if (!name || name.length > 24 || /[\p{C}]/u.test(name)) throw new Error("BAD_REQUEST");
+  if (!name) throw new BadRequestError(`${label} is required.`);
+  if (name.length > maxLength) throw new BadRequestError(`${label} must be ${maxLength} characters or fewer.`);
+  if (/[\p{C}]/u.test(name)) throw new BadRequestError(`${label} contains an unsupported control character.`);
   return { name, normalized: name.toLocaleLowerCase("en-US") };
 }
 export function normalizeCode(value: unknown) { return String(value ?? "").trim().toUpperCase().replace(/[^A-Z2-9]/g, ""); }

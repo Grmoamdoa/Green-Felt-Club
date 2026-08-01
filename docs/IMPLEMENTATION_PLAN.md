@@ -1,8 +1,16 @@
 # Green Felt Club Implementation Plan
 
-Last updated: 2026-07-29
+Last updated: 2026-08-01
 
 > The decision-complete execution contract for the compatibility gate and Milestones 2–4 is now maintained in `docs/MILESTONES_2_4_MASTER_PLAN.md`. It supersedes unresolved choices and illustrative contracts in older planning notes.
+
+## 2026-08-01 Create Table correction — local, not deployed
+
+- Reproduced the public Sites version 11 failure with a saved host session: the Start screen rendered first, then delayed `/state` restoration replaced an explicit Create screen. A valid production POST returned 201, while the reported table name `A Bachelor's Last Poker Night` was rejected before D1 with an opaque `BAD_REQUEST` because the client/server table-name contract was 24 characters but the UI had no matching limit.
+- Added a current-screen restore guard, visible Create submission progress, duplicate-submit prevention, mobile-focused inline errors, robust network/non-JSON response handling, and same-key idempotent retry behavior for delayed or interrupted cellular requests. The component activity guard resets on every effect setup for React StrictMode, and successful responses fail closed if they omit the recovery capability.
+- Raised table-name validation to 48 characters end-to-end while retaining 24-character host/player validation. Server errors now identify the invalid field and limit. Same-key create replays return the encrypted recovery capability needed after a lost first response.
+- Added deterministic UI-flow regressions and fresh-D1 API coverage for the exact long name, over-limit field errors, delayed restoration, delayed response/duplicate taps, network failure, and recovery replay. Full build, lint, TypeScript, 57-test suite, and fresh-D1 M2/M4/M5/M6 gates pass.
+- No public access, hosted metadata, or deployment was changed. The next step is explicit approval to publish, followed by production cellular/mobile retesting.
 
 ## Completed in this pass
 
@@ -53,6 +61,8 @@ Last updated: 2026-07-29
 - The exact remaining acceptance work is maintained in `docs/BETA_ACCEPTANCE.md`; physical phone/game-night testing and owner approval cannot be automated.
 
 ## Next work
+
+- 2026-08-01: The Create Table correction is validated locally but not deployed. Publish only with explicit approval, then verify the delayed saved-session restore, exact long table name, field-level errors, offline retry, duplicate taps, and same-key recovery replay on production/mobile data. Continue the pre-existing latency/convergence correction afterward.
 
 - 2026-07-29: Completed a production latency audit of the multiplayer action pipeline. The latest 100 deployed conditional state requests all returned `200` instead of `304`; their median Worker wall time was 651 ms, p90 was 686 ms, and median CPU time was only 4 ms. The deployed clients send weak validators such as `W/"v17"`, while the state route exact-compares them with a strong `"v17"` tag, so unchanged polls unnecessarily rebuild and return the full snapshot. The visible-gameplay timer also starts its 1,000 ms delay only after each request finishes, making the effective median refresh cycle about 1.65 seconds before a changed response is processed. A normal accepted gameplay command currently crosses D1 about eleven times in sequence (expiry/retention, session and player validation, last-seen write, idempotency, table, players, event sequence/history, then the atomic write batch). Next: implement a narrow polling fast path—standards-compliant weak ETag matching, D1 batching for the existing independent reads without changing CAS/security semantics, and start-to-start poll scheduling—then measure the same production percentiles before considering a shorter gameplay interval or a higher-risk realtime transport. Run the full multiplayer/regression gate and publish only with explicit owner approval.
 

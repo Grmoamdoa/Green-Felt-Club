@@ -2,11 +2,10 @@
 
 import { QRCodeSVG } from "qrcode.react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { canApplyHostRestore, CreateSubmissionCoordinator, formatCreateError, submitCreateTable, validateCreateTable, type CreateTableInput, type Screen } from "./create-flow";
 import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
 import { previewResultingStacks, previewSettlementAwards, settlementPotLabel } from "./settlement";
 import { getCanonicalMinTarget, getTableJoinUrl, projectTableSeats } from "./table-state.mjs";
-
-type Screen = "start" | "create" | "hostLobby" | "gameplay";
 
 type PlayerState = "acting" | "folded" | "all-in" | "disconnected" | "sitting-out" | "pending";
 
@@ -109,10 +108,10 @@ function SeatMap({
   );
 }
 
-function Header({ title, back }: { title: string; back: () => void }) {
+function Header({ title, back, backDisabled = false }: { title: string; back: () => void; backDisabled?: boolean }) {
   return (
     <header className="screen-header">
-      <button className="icon-button" onClick={back} aria-label="Go back">←</button>
+      <button className="icon-button" onClick={back} disabled={backDisabled} aria-label="Go back">←</button>
       <h2>{title}</h2>
       <span aria-hidden="true">♣</span>
     </header>
@@ -162,6 +161,8 @@ export default function Home() {
   const [recoveryCapability, setRecoveryCapability] = useState("");
   const [canonicalHostSnapshot, setCanonicalHostSnapshot] = useState<CanonicalSnapshot | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const screenRef = useRef<Screen>("start");
+  const navigate = (next: Screen) => { screenRef.current = next; setScreen(next); };
 
   const showTransientNotice = (message: string) => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
@@ -173,6 +174,7 @@ export default function Home() {
   useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
 
   useEffect(() => {
+    let stopped = false;
     const saved = window.localStorage.getItem("gfc_host_lobby");
     if (!saved) return;
     try {
@@ -180,15 +182,18 @@ export default function Home() {
       if (!metadata.tableId || !metadata.code) throw new Error("invalid host metadata");
       fetch(`/api/tables/${encodeURIComponent(metadata.tableId)}/state`, { credentials: "include", headers: { Origin: window.location.origin } }).then(async (response) => {
         const result = await response.json() as { snapshot?: CanonicalSnapshot; code?: string };
+        if (stopped || !canApplyHostRestore(screenRef.current)) return;
         if (response.ok && result.snapshot?.viewer.role === "host") {
           const restored = result.snapshot;
-          setCanonicalHostSnapshot(restored); setTableSeatCount(restored.seatCount); setTableCode(restored.code); setTableName(restored.name); setJoinUrl(getTableJoinUrl(window.location.origin, restored.code)); setScreen(["playing", "paused", "paused_invariant", "ended"].includes(restored.status) ? "gameplay" : "hostLobby");
+          const nextScreen = ["playing", "paused", "paused_invariant", "ended"].includes(restored.status) ? "gameplay" : "hostLobby";
+          setCanonicalHostSnapshot(restored); setTableSeatCount(restored.seatCount); setTableCode(restored.code); setTableName(restored.name); setJoinUrl(getTableJoinUrl(window.location.origin, restored.code)); screenRef.current = nextScreen; setScreen(nextScreen);
         } else if (response.status === 401 || response.status === 404 || result.snapshot?.status === "expired") {
           window.localStorage.removeItem("gfc_host_lobby");
           setNotice(result.snapshot?.status === "expired" ? "This table has expired." : "Your host session is no longer available.");
         }
-      }).catch(() => setNotice("Unable to restore your host lobby right now."));
+      }).catch(() => { if (!stopped && canApplyHostRestore(screenRef.current)) setNotice("Unable to restore your host lobby right now."); });
     } catch { window.localStorage.removeItem("gfc_host_lobby"); }
+    return () => { stopped = true; };
   }, []);
 
   useEffect(() => {
@@ -241,7 +246,7 @@ export default function Home() {
           <Brand />
           <div className="start-table-mark" aria-hidden="true"><span>GFC</span></div>
           <div className="start-actions">
-            <button className="button button--primary" onClick={() => setScreen("create")}>Create table</button>
+            <button className="button button--primary" onClick={() => navigate("create")}>Create table</button>
             <form onSubmit={joinTable} className="join-form">
               <label htmlFor="table-code">Join a table</label>
               <div className="join-row">
@@ -260,8 +265,9 @@ export default function Home() {
           </div>
           <button className="text-button" onClick={() => setNotice("Physical cards stay on the table. Green Felt Club tracks valueless game counters only.")}>How it works</button>
           <HostRecovery onRecovered={({ snapshot, recoveryCapability: rotated }) => {
+            if (!canApplyHostRestore(screenRef.current)) return;
             window.localStorage.setItem("gfc_host_lobby", JSON.stringify({ tableId: snapshot.tableId, code: snapshot.code }));
-            setCanonicalHostSnapshot(snapshot); setTableSeatCount(snapshot.seatCount); setTableCode(snapshot.code); setTableName(snapshot.name); setJoinUrl(getTableJoinUrl(window.location.origin, snapshot.code)); setRecoveryCapability(rotated); setScreen(["playing", "paused", "paused_invariant", "ended"].includes(snapshot.status) ? "gameplay" : "hostLobby");
+            setCanonicalHostSnapshot(snapshot); setTableSeatCount(snapshot.seatCount); setTableCode(snapshot.code); setTableName(snapshot.name); setJoinUrl(getTableJoinUrl(window.location.origin, snapshot.code)); setRecoveryCapability(rotated); navigate(["playing", "paused", "paused_invariant", "ended"].includes(snapshot.status) ? "gameplay" : "hostLobby");
           }} />
           {notice && <NoticeToast notice={notice} dismiss={dismissNotice} />}
         </div>
@@ -270,16 +276,16 @@ export default function Home() {
   }
 
   if (screen === "create") {
-    return <CreateTable onBack={() => setScreen("start")} onCreate={(created) => {
+    return <CreateTable onBack={() => navigate("start")} onCreate={(created) => {
       window.localStorage.setItem("gfc_host_lobby", JSON.stringify({ tableId: created.tableId, code: created.code }));
-      setCanonicalHostSnapshot(created.snapshot); setTableSeatCount(created.seatCount); setTableCode(created.code); setTableName(created.tableName); setJoinUrl(created.joinUrl); setRecoveryCapability(created.recoveryCapability); setScreen("hostLobby");
+      setCanonicalHostSnapshot(created.snapshot); setTableSeatCount(created.seatCount); setTableCode(created.code); setTableName(created.tableName); setJoinUrl(created.joinUrl); setRecoveryCapability(created.recoveryCapability); navigate("hostLobby");
     }} />;
   }
 
   if (screen === "hostLobby") {
     return (
       <main className="app-shell lobby-screen">
-        <Header title={tableName} back={() => setScreen("start")} />
+        <Header title={tableName} back={() => navigate("start")} />
         <div className="screen-content">
           <Frame className="share-card">
             <div><span className="eyebrow">Table code</span><strong className="table-code">{tableCode}</strong><small>Join link expires with this table</small></div>
@@ -290,15 +296,15 @@ export default function Home() {
           <SeatMap players={hostLobbyPlayers} mode="lobby" seatCount={tableSeatCount} compact />
           <p className="map-caption"><strong>{hostJoinedCount} of {tableSeatCount} joined</strong> · Host anchored at six o&apos;clock</p>
           <button className="button button--secondary button--full" onClick={() => { const type = canonicalHostSnapshot?.status === "lobby_locked" ? "unlock_lobby" : "lock_lobby"; void sendCanonicalCommand(type).then(() => setNotice(type === "lock_lobby" ? "Lobby locked." : "Lobby unlocked.")).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Unable to change lobby state.")); }}>{canonicalHostSnapshot?.status === "lobby_locked" ? "Unlock table" : "Lock table"}</button>
-          <button className="button button--primary button--full" onClick={() => { void sendCanonicalCommand("start_game").then(() => setScreen("gameplay")).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Unable to start game.")); }}>Start game</button>
+          <button className="button button--primary button--full" onClick={() => { void sendCanonicalCommand("start_game").then(() => navigate("gameplay")).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Unable to start game.")); }}>Start game</button>
           {notice && <NoticeToast notice={notice} dismiss={dismissNotice} />}
         </div>
       </main>
     );
   }
 
-  if (canonicalHostSnapshot) return <CanonicalGameplay key={canonicalHostSnapshot.version} snapshot={canonicalHostSnapshot} onCommand={sendCanonicalCommand} onBack={() => setScreen("hostLobby")} notice={notice} setNotice={setNotice} />;
-  return <main className="app-shell start-screen"><div className="safe-wrap"><Brand /><Frame className="waiting-card"><h3>Table unavailable</h3><p>The table session could not be restored.</p><button className="button button--primary button--full" onClick={() => setScreen("start")}>Return to start</button></Frame></div></main>;
+  if (canonicalHostSnapshot) return <CanonicalGameplay key={canonicalHostSnapshot.version} snapshot={canonicalHostSnapshot} onCommand={sendCanonicalCommand} onBack={() => navigate("hostLobby")} notice={notice} setNotice={setNotice} />;
+  return <main className="app-shell start-screen"><div className="safe-wrap"><Brand /><Frame className="waiting-card"><h3>Table unavailable</h3><p>The table session could not be restored.</p><button className="button button--primary button--full" onClick={() => navigate("start")}>Return to start</button></Frame></div></main>;
 }
 
 function CanonicalGameplay({ snapshot, onCommand, onBack, notice, setNotice }: { snapshot: CanonicalSnapshot; onCommand: (type: string, args?: Record<string, unknown>) => Promise<CanonicalSnapshot | undefined>; onBack: () => void; notice: string; setNotice: (notice: string) => void }) {
@@ -349,38 +355,67 @@ function NoticeToast({ notice, dismiss }: { notice: string; dismiss: () => void 
 function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (created: { tableId: string; seatCount: number; code: string; tableName: string; joinUrl: string; recoveryCapability: string; snapshot: CanonicalSnapshot }) => void }) {
   const [seats, setSeats] = useState(8);
   const [error, setError] = useState("");
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const [submitting, setSubmitting] = useState(false);
+  const coordinatorRef = useRef<CreateSubmissionCoordinator | null>(null);
+  const activeRef = useRef(true);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  if (coordinatorRef.current === null) coordinatorRef.current = new CreateSubmissionCoordinator();
+  useEffect(() => {
+    activeRef.current = true;
+    return () => { activeRef.current = false; };
+  }, []);
+  useEffect(() => {
+    if (error) {
+      errorRef.current?.focus();
+      errorRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [error]);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!activeRef.current || coordinatorRef.current?.isBusy) return;
     const data = new FormData(event.currentTarget);
     const name = String(data.get("tableName") ?? "").trim();
     const host = String(data.get("hostName") ?? "").trim();
     const stack = Number(data.get("stack"));
     const small = Number(data.get("smallBlind"));
     const big = Number(data.get("bigBlind"));
-    if (!name || !host || !Number.isInteger(stack) || small <= 0 || big < small || stack < big * 20) {
-      setError("Use names, positive blinds, and a starting stack of at least 20 big blinds.");
-      return;
-    }
-    const hostMode = String(data.get("hostMode") ?? "seated");
-    const idempotencyKey = crypto.randomUUID();
-    fetch("/api/tables", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey, "Origin": window.location.origin }, body: JSON.stringify({ tableName: name, hostName: host, seatCount: seats, startingStack: stack, smallBlind: small, bigBlind: big, hostMode }) }).then(async (response) => {
-      const result = await response.json() as { message?: string; snapshot: CanonicalSnapshot; joinUrl: string; recoveryCapability: string }; if (!response.ok) throw new Error(result.message ?? "Unable to create table");
+    const hostMode = data.get("hostMode") === "observer" ? "observer" : "seated";
+    const input: CreateTableInput = { tableName: name, hostName: host, seatCount: seats, startingStack: stack, smallBlind: small, bigBlind: big, hostMode };
+    const validationError = validateCreateTable(input);
+    if (validationError) { setError(validationError); return; }
+    const coordinator = coordinatorRef.current;
+    if (!coordinator) return;
+    const idempotencyKey = coordinator.begin(input);
+    if (!idempotencyKey) return;
+    setError("");
+    setSubmitting(true);
+    try {
+      const result = await submitCreateTable<CanonicalSnapshot>(input, idempotencyKey);
+      if (!activeRef.current) return;
+      coordinator.complete();
+      setSubmitting(false);
       onCreate({ tableId: result.snapshot.tableId, seatCount: seats, code: result.snapshot.code, tableName: result.snapshot.name, joinUrl: result.joinUrl, recoveryCapability: result.recoveryCapability, snapshot: result.snapshot });
-    }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Unable to create table"));
+    } catch (reason: unknown) {
+      if (!activeRef.current) return;
+      coordinator.finish();
+      setSubmitting(false);
+      setError(formatCreateError(reason));
+    }
   };
   return (
     <main className="app-shell form-screen">
-      <Header title="Create table" back={onBack} />
-      <form className="screen-content create-form" onSubmit={submit}>
-        <label className="field-label" htmlFor="table-name">Table name</label><input id="table-name" name="tableName" defaultValue="Friday Night" className="large-input" />
+      <Header title="Create table" back={() => { if (!submitting) onBack(); }} backDisabled={submitting} />
+      <form className="screen-content create-form" onSubmit={(event) => { void submit(event); }} aria-busy={submitting}>
+        <label className="field-label" htmlFor="table-name">Table name</label><input id="table-name" name="tableName" defaultValue="Friday Night" maxLength={48} className="large-input" />
         <label className="field-label" htmlFor="stack">Starting stack</label><input id="stack" name="stack" type="number" min="400" defaultValue="1000" className="large-input number-input" />
         <div className="split-fields"><label><span>Small blind</span><input name="smallBlind" type="number" min="1" defaultValue="10" /></label><label><span>Big blind</span><input name="bigBlind" type="number" min="1" defaultValue="20" /></label></div>
         <fieldset><legend>Seats (2–8)</legend><div className="seat-picker seat-picker--range">{[2, 3, 4, 5, 6, 7, 8].map((count) => <button type="button" key={count} className={seats === count ? "is-picked" : ""} onClick={() => setSeats(count)} aria-pressed={seats === count}>{count}</button>)}</div></fieldset>
-        <label className="field-label" htmlFor="host-name">Host name</label><input id="host-name" name="hostName" defaultValue="Alex" className="large-input" />
+        <label className="field-label" htmlFor="host-name">Host name</label><input id="host-name" name="hostName" defaultValue="Alex" maxLength={24} className="large-input" />
         <fieldset><legend>Host mode</legend><label><input type="radio" name="hostMode" value="seated" defaultChecked /> Seated host</label><label><input type="radio" name="hostMode" value="observer" /> Observer host</label></fieldset>
         <p className="helper">Settings can change before the first hand. Counters are valueless.</p>
-        {error && <p className="inline-error" role="alert">{error}</p>}
-        <button className="button button--primary button--full">Create lobby</button>
+        {error && <p ref={errorRef} className="inline-error" role="alert" tabIndex={-1}>{error}</p>}
+        {submitting && <p className="helper" role="status" aria-live="polite">Creating lobby… Keep this page open while the request finishes.</p>}
+        <button className="button button--primary button--full" type="submit" disabled={submitting}>{submitting ? "Creating lobby…" : "Create lobby"}</button>
       </form>
     </main>
   );

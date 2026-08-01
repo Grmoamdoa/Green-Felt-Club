@@ -52,6 +52,20 @@ test("refresh restoration uses the canonical session snapshot without persisting
   assert.match(join, /SESSION_REQUIRED|TABLE_EXPIRED/);
 });
 
+test("create protects explicit navigation and mobile retry feedback", async () => {
+  const [page, flow] = await Promise.all([source("app/page.tsx"), source("app/create-flow.ts")]);
+  assert.match(page, /maxLength=\{48\}/);
+  assert.match(page, /maxLength=\{24\}/);
+  assert.match(page, /disabled=\{submitting\}/);
+  assert.match(page, /Creating lobby… Keep this page open/);
+  assert.match(page, /errorRef\.current\?\.focus\(\)/);
+  assert.match(page, /activeRef\.current = true/);
+  assert.match(page, /return \(\) => \{ activeRef\.current = false; \}/);
+  assert.match(page, /canApplyHostRestore\(screenRef\.current\)/);
+  assert.match(flow, /Table name must be 48 characters or fewer/);
+  assert.match(flow, /CreateSubmissionCoordinator/);
+});
+
 test("canonical gameplay shows every player the live table and committed live pot", async () => {
   const [page, join, css] = await Promise.all([source("app/page.tsx"), source("app/join/[code]/JoinClient.tsx"), source("app/globals.css")]);
   assert.match(join, /function PlayerTableMap/);

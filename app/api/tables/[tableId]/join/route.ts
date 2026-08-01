@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { db, hash, id, json, limiter, normalizeName, now, randomToken, sameOrigin, seal, setCookie, snapshot } from "../../../_lib/gfc";
+import { BadRequestError, db, hash, id, json, limiter, normalizeName, now, randomToken, sameOrigin, seal, setCookie, snapshot } from "../../../_lib/gfc";
 
 export async function POST(request: Request, { params }: { params: Promise<{ tableId: string }> }) {
   if (!sameOrigin(request)) return json({ ok: false, code: "CSRF_FAILED", message: "Origin must match the request origin" }, { status: 403 });
   const { tableId } = await params; const limit = await limiter(request, "join"); if (!limit.allowed) return json({ ok: false, code: "RATE_LIMITED", message: limit.unavailable ? "Rate limiter unavailable" : "Too many join attempts" }, { status: limit.unavailable ? 503 : 429, headers: { "Retry-After": String(limit.retryAfter) } });
   try {
-    const body = await request.json() as { name?: string }; const player = normalizeName(body.name); const d1 = db();
+    const body = await request.json() as { name?: string }; const player = normalizeName(body.name, "Player name"); const d1 = db();
     for (let attempt = 0; attempt < 2; attempt++) {
       const table = await d1.prepare("SELECT * FROM tables WHERE table_id=?").bind(tableId).first<any>(); if (!table) return json({ ok: false, code: "TABLE_NOT_FOUND", message: "Table not found" }, { status: 404 });
       const timestamp = now();
@@ -27,5 +27,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ tab
       const current = await d1.prepare("SELECT * FROM tables WHERE table_id=?").bind(tableId).first<any>(); const session = { session_id: sessionId, table_id: tableId, player_id: playerId, role: "player" as const, csrf_hash: await hash(csrf), csrf_ciphertext: "", csrf_token: csrf }; return json({ ok: true, joinUrl: new URL(`/join/${current.code}`, request.url).toString(), snapshot: await snapshot(current, session) }, { status: 201, headers: { "Set-Cookie": setCookie(tableId, token) } });
     }
     return json({ ok: false, code: "STALE_STATE", message: "Please retry" }, { status: 409 });
-  } catch (error) { return json({ ok: false, code: error instanceof Error && error.message === "BAD_REQUEST" ? "BAD_REQUEST" : "NAME_TAKEN", message: error instanceof Error ? error.message : "Unable to join" }, { status: 400 }); }
+  } catch (error) { const badRequest = error instanceof BadRequestError || error instanceof Error && error.message === "BAD_REQUEST"; return json({ ok: false, code: badRequest ? "BAD_REQUEST" : "NAME_TAKEN", message: error instanceof Error ? error.message : "Unable to join" }, { status: 400 }); }
 }
