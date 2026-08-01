@@ -2,7 +2,9 @@
 
 import { QRCodeSVG } from "qrcode.react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { canApplyHostRestore, CreateSubmissionCoordinator, formatCreateError, submitCreateTable, validateCreateTable, type CreateTableInput, type Screen } from "./create-flow";
+import { canApplyHostRestore, CreateSubmissionCoordinator, formatCreateError, getCreateFailureDiagnostics, submitCreateTable, validateCreateTable, type CreateTableInput, type Screen } from "./create-flow";
+import { isCreateDiagnosticsEnabled, sanitizeDiagnosticText, type CreateDiagnosticEvent, type DiagnosticDetails } from "./create-diagnostics";
+import { CreateDiagnosticsErrorBoundary, CreateDiagnosticsOverlay } from "./create-diagnostics-ui";
 import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
 import { previewResultingStacks, previewSettlementAwards, settlementPotLabel } from "./settlement";
 import { getCanonicalMinTarget, getTableJoinUrl, projectTableSeats } from "./table-state.mjs";
@@ -160,9 +162,58 @@ export default function Home() {
   const [joinUrl, setJoinUrl] = useState("");
   const [recoveryCapability, setRecoveryCapability] = useState("");
   const [canonicalHostSnapshot, setCanonicalHostSnapshot] = useState<CanonicalSnapshot | null>(null);
+  const [diagnosticsEnabled, setDiagnosticsEnabled] = useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [diagnosticEvents, setDiagnosticEvents] = useState<CreateDiagnosticEvent[]>([]);
+  const [hostRestoreMetadata, setHostRestoreMetadata] = useState("unknown");
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const screenRef = useRef<Screen>("start");
+  const diagnosticsStartedAt = useRef(0);
+  const diagnosticId = useRef(0);
+  const diagnosticsFlag = typeof window !== "undefined" && isCreateDiagnosticsEnabled();
+  const recordCreateDiagnostic = (code: string, details: DiagnosticDetails = {}) => {
+    if (!diagnosticsFlag) return;
+    const now = Date.now();
+    if (!diagnosticsStartedAt.current) diagnosticsStartedAt.current = now;
+    const event: CreateDiagnosticEvent = { id: diagnosticId.current++, elapsedMs: now - diagnosticsStartedAt.current, code, details };
+    setDiagnosticEvents((current) => [...current, event].slice(-80));
+    setDiagnosticsOpen(true);
+  };
   const navigate = (next: Screen) => { screenRef.current = next; setScreen(next); };
+
+  useEffect(() => {
+    if (isCreateDiagnosticsEnabled()) {
+      const activation = window.setTimeout(() => {
+        setDiagnosticsEnabled(true);
+        recordCreateDiagnostic("CREATE-DIAGNOSTICS-ENABLED", { activation: "query-param", query: "gfc-debug" });
+      }, 0);
+      return () => window.clearTimeout(activation);
+    }
+  // This is a one-time activation check for the temporary query-gated overlay.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const diagnosticContext: DiagnosticDetails = {
+    mode: "query-gated temporary capture",
+    screen,
+    path: typeof window === "undefined" ? "(server)" : window.location.pathname,
+    host: typeof window === "undefined" ? "(server)" : window.location.host,
+    viewport: typeof window === "undefined" ? "(server)" : `${window.innerWidth}x${window.innerHeight}`,
+    devicePixelRatio: typeof window === "undefined" ? "(server)" : window.devicePixelRatio,
+    online: typeof navigator === "undefined" ? "(unknown)" : navigator.onLine,
+    visibility: typeof document === "undefined" ? "(unknown)" : document.visibilityState,
+    secureContext: typeof window === "undefined" ? "(unknown)" : window.isSecureContext,
+    cookiesEnabled: typeof navigator === "undefined" ? "(unknown)" : navigator.cookieEnabled,
+    clipboardApi: typeof navigator === "undefined" ? "(unknown)" : Boolean(navigator.clipboard?.writeText),
+    cryptoUuid: typeof crypto === "undefined" ? "(unknown)" : typeof crypto.randomUUID === "function",
+    hostRestoreMetadata,
+    userAgent: typeof navigator === "undefined" ? "(unknown)" : sanitizeDiagnosticText(navigator.userAgent, 140),
+  };
+
+  const renderWithDiagnostics = (content: React.ReactNode) => <>
+    {diagnosticsEnabled ? <CreateDiagnosticsErrorBoundary onRenderError={(details) => recordCreateDiagnostic("CREATE-RENDER-ERROR", details)}>{content}</CreateDiagnosticsErrorBoundary> : content}
+    <CreateDiagnosticsOverlay enabled={diagnosticsEnabled} open={diagnosticsOpen} events={diagnosticEvents} context={diagnosticContext} onOpen={() => setDiagnosticsOpen(true)} onClose={() => setDiagnosticsOpen(false)} onClear={() => setDiagnosticEvents([])} onCopyResult={(copied) => recordCreateDiagnostic(copied ? "CREATE-DIAGNOSTIC-COPY-SUCCESS" : "CREATE-DIAGNOSTIC-COPY-FAILED", { clipboardApi: Boolean(navigator.clipboard?.writeText), manualSelection: copied ? "not-needed" : "available" })} />
+  </>;
 
   const showTransientNotice = (message: string) => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
@@ -175,25 +226,58 @@ export default function Home() {
 
   useEffect(() => {
     let stopped = false;
-    const saved = window.localStorage.getItem("gfc_host_lobby");
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem("gfc_host_lobby");
+      if (diagnosticsFlag) window.setTimeout(() => setHostRestoreMetadata(saved ? "present" : "missing"), 0);
+      recordCreateDiagnostic("CREATE-RESTORE-METADATA", { state: saved ? "present" : "missing", storageKey: "gfc_host_lobby" });
+    } catch (reason) {
+      if (diagnosticsFlag) window.setTimeout(() => setHostRestoreMetadata("read-error"), 0);
+      recordCreateDiagnostic("CREATE-RESTORE-METADATA-ERROR", { errorName: reason instanceof Error ? reason.name : typeof reason, errorMessage: reason instanceof Error ? reason.message : String(reason ?? "") });
+      return;
+    }
     if (!saved) return;
     try {
       const metadata = JSON.parse(saved) as { tableId?: string; code?: string };
       if (!metadata.tableId || !metadata.code) throw new Error("invalid host metadata");
+      recordCreateDiagnostic("CREATE-RESTORE-REQUEST", { path: "/api/tables/[tableId]/state", credentials: "include", originHeader: "present", metadata: "valid" });
       fetch(`/api/tables/${encodeURIComponent(metadata.tableId)}/state`, { credentials: "include", headers: { Origin: window.location.origin } }).then(async (response) => {
-        const result = await response.json() as { snapshot?: CanonicalSnapshot; code?: string };
-        if (stopped || !canApplyHostRestore(screenRef.current)) return;
+        let result: { snapshot?: CanonicalSnapshot; code?: string } = {};
+        try {
+          result = await response.json() as { snapshot?: CanonicalSnapshot; code?: string };
+        } catch (reason) {
+          recordCreateDiagnostic("CREATE-RESTORE-RESPONSE-INVALID", { httpStatus: response.status, contentType: response.headers.get("content-type")?.split(";", 1)[0] ?? "(none)", errorName: reason instanceof Error ? reason.name : typeof reason, errorMessage: reason instanceof Error ? reason.message : String(reason ?? "") });
+          throw reason;
+        }
+        if (stopped || !canApplyHostRestore(screenRef.current)) {
+          recordCreateDiagnostic("CREATE-RESTORE-IGNORED", { httpStatus: response.status, reason: stopped ? "component-stopped" : "screen-changed", screen: screenRef.current });
+          return;
+        }
+        recordCreateDiagnostic("CREATE-RESTORE-RESPONSE", { httpStatus: response.status, contentType: response.headers.get("content-type")?.split(";", 1)[0] ?? "(none)", responseCode: result.code ?? (result.snapshot ? "snapshot-present" : "snapshot-missing") });
         if (response.ok && result.snapshot?.viewer.role === "host") {
           const restored = result.snapshot;
           const nextScreen = ["playing", "paused", "paused_invariant", "ended"].includes(restored.status) ? "gameplay" : "hostLobby";
           setCanonicalHostSnapshot(restored); setTableSeatCount(restored.seatCount); setTableCode(restored.code); setTableName(restored.name); setJoinUrl(getTableJoinUrl(window.location.origin, restored.code)); screenRef.current = nextScreen; setScreen(nextScreen);
+          if (diagnosticsFlag) setHostRestoreMetadata("applied");
+          recordCreateDiagnostic("CREATE-RESTORE-APPLIED", { target: nextScreen, role: "host", tableState: restored.status });
         } else if (response.status === 401 || response.status === 404 || result.snapshot?.status === "expired") {
-          window.localStorage.removeItem("gfc_host_lobby");
+          try { window.localStorage.removeItem("gfc_host_lobby"); } catch { /* the visible notice remains useful if storage is unavailable */ }
+          if (diagnosticsFlag) setHostRestoreMetadata("cleared");
+          recordCreateDiagnostic("CREATE-RESTORE-SESSION-UNAVAILABLE", { httpStatus: response.status, tableState: result.snapshot?.status ?? "unknown" });
           setNotice(result.snapshot?.status === "expired" ? "This table has expired." : "Your host session is no longer available.");
         }
-      }).catch(() => { if (!stopped && canApplyHostRestore(screenRef.current)) setNotice("Unable to restore your host lobby right now."); });
-    } catch { window.localStorage.removeItem("gfc_host_lobby"); }
+      }).catch((reason) => {
+        recordCreateDiagnostic("CREATE-RESTORE-ERROR", { errorName: reason instanceof Error ? reason.name : typeof reason, errorMessage: reason instanceof Error ? reason.message : String(reason ?? "") });
+        if (!stopped && canApplyHostRestore(screenRef.current)) setNotice("Unable to restore your host lobby right now.");
+      });
+    } catch (reason) {
+      if (diagnosticsFlag) window.setTimeout(() => setHostRestoreMetadata("invalid"), 0);
+      recordCreateDiagnostic("CREATE-RESTORE-METADATA-INVALID", { errorName: reason instanceof Error ? reason.name : typeof reason, errorMessage: reason instanceof Error ? reason.message : String(reason ?? "") });
+      try { window.localStorage.removeItem("gfc_host_lobby"); } catch { /* leave the diagnostic visible */ }
+    }
     return () => { stopped = true; };
+  // This effect intentionally observes only the initial host restore attempt; diagnostics do not alter its request cadence.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -240,13 +324,23 @@ export default function Home() {
   };
 
   if (screen === "start") {
-    return (
+    return renderWithDiagnostics(
       <main className="app-shell start-screen">
         <div className="safe-wrap">
           <Brand />
           <div className="start-table-mark" aria-hidden="true"><span>GFC</span></div>
           <div className="start-actions">
-            <button className="button button--primary" onClick={() => navigate("create")}>Create table</button>
+            <button className="button button--primary" onClick={() => {
+              recordCreateDiagnostic("CREATE-START-PRESS", { fromScreen: screenRef.current, target: "create" });
+              try {
+                recordCreateDiagnostic("CREATE-NAVIGATION-BEGIN", { target: "create" });
+                navigate("create");
+                recordCreateDiagnostic("CREATE-NAVIGATION-SCHEDULED", { target: "create" });
+              } catch (reason) {
+                recordCreateDiagnostic("CREATE-NAVIGATION-ERROR", { errorName: reason instanceof Error ? reason.name : typeof reason, errorMessage: reason instanceof Error ? reason.message : String(reason ?? "") });
+                setNotice("Unable to open the Create Table screen.");
+              }
+            }}>Create table</button>
             <form onSubmit={joinTable} className="join-form">
               <label htmlFor="table-code">Join a table</label>
               <div className="join-row">
@@ -276,14 +370,23 @@ export default function Home() {
   }
 
   if (screen === "create") {
-    return <CreateTable onBack={() => navigate("start")} onCreate={(created) => {
-      window.localStorage.setItem("gfc_host_lobby", JSON.stringify({ tableId: created.tableId, code: created.code }));
-      setCanonicalHostSnapshot(created.snapshot); setTableSeatCount(created.seatCount); setTableCode(created.code); setTableName(created.tableName); setJoinUrl(created.joinUrl); setRecoveryCapability(created.recoveryCapability); navigate("hostLobby");
-    }} />;
+    return renderWithDiagnostics(<CreateTable onBack={() => navigate("start")} onDiagnostic={recordCreateDiagnostic} onCreate={(created) => {
+      recordCreateDiagnostic("CREATE-NAVIGATION-BEGIN", { target: "hostLobby", snapshotPresent: Boolean(created.snapshot), joinUrlPresent: Boolean(created.joinUrl), recoveryPresent: Boolean(created.recoveryCapability) });
+      try {
+        window.localStorage.setItem("gfc_host_lobby", JSON.stringify({ tableId: created.tableId, code: created.code }));
+        if (diagnosticsFlag) setHostRestoreMetadata("saved-after-create");
+        recordCreateDiagnostic("CREATE-SESSION-METADATA-SAVED", { storageKey: "gfc_host_lobby", valueShape: "table-id-and-code-present" });
+        setCanonicalHostSnapshot(created.snapshot); setTableSeatCount(created.seatCount); setTableCode(created.code); setTableName(created.tableName); setJoinUrl(created.joinUrl); setRecoveryCapability(created.recoveryCapability); navigate("hostLobby");
+        recordCreateDiagnostic("CREATE-NAVIGATION-SUCCESS", { target: "hostLobby", tableState: created.snapshot.status });
+      } catch (reason) {
+        recordCreateDiagnostic("CREATE-NAVIGATION-ERROR", { errorName: reason instanceof Error ? reason.name : typeof reason, errorMessage: reason instanceof Error ? reason.message : String(reason ?? "") });
+        throw reason;
+      }
+    }} />);
   }
 
   if (screen === "hostLobby") {
-    return (
+    return renderWithDiagnostics(
       <main className="app-shell lobby-screen">
         <Header title={tableName} back={() => navigate("start")} />
         <div className="screen-content">
@@ -303,8 +406,8 @@ export default function Home() {
     );
   }
 
-  if (canonicalHostSnapshot) return <CanonicalGameplay key={canonicalHostSnapshot.version} snapshot={canonicalHostSnapshot} onCommand={sendCanonicalCommand} onBack={() => navigate("hostLobby")} notice={notice} setNotice={setNotice} />;
-  return <main className="app-shell start-screen"><div className="safe-wrap"><Brand /><Frame className="waiting-card"><h3>Table unavailable</h3><p>The table session could not be restored.</p><button className="button button--primary button--full" onClick={() => navigate("start")}>Return to start</button></Frame></div></main>;
+  if (canonicalHostSnapshot) return renderWithDiagnostics(<CanonicalGameplay key={canonicalHostSnapshot.version} snapshot={canonicalHostSnapshot} onCommand={sendCanonicalCommand} onBack={() => navigate("hostLobby")} notice={notice} setNotice={setNotice} />);
+  return renderWithDiagnostics(<main className="app-shell start-screen"><div className="safe-wrap"><Brand /><Frame className="waiting-card"><h3>Table unavailable</h3><p>The table session could not be restored.</p><button className="button button--primary button--full" onClick={() => navigate("start")}>Return to start</button></Frame></div></main>);
 }
 
 function CanonicalGameplay({ snapshot, onCommand, onBack, notice, setNotice }: { snapshot: CanonicalSnapshot; onCommand: (type: string, args?: Record<string, unknown>) => Promise<CanonicalSnapshot | undefined>; onBack: () => void; notice: string; setNotice: (notice: string) => void }) {
@@ -352,7 +455,7 @@ function NoticeToast({ notice, dismiss }: { notice: string; dismiss: () => void 
   return <div className="toast" role="status"><span>{notice}</span><button type="button" onClick={dismiss} aria-label="Dismiss notification">×</button></div>;
 }
 
-function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (created: { tableId: string; seatCount: number; code: string; tableName: string; joinUrl: string; recoveryCapability: string; snapshot: CanonicalSnapshot }) => void }) {
+function CreateTable({ onBack, onCreate, onDiagnostic }: { onBack: () => void; onCreate: (created: { tableId: string; seatCount: number; code: string; tableName: string; joinUrl: string; recoveryCapability: string; snapshot: CanonicalSnapshot }) => void; onDiagnostic: (code: string, details?: DiagnosticDetails) => void }) {
   const [seats, setSeats] = useState(8);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -370,35 +473,78 @@ function CreateTable({ onBack, onCreate }: { onBack: () => void; onCreate: (crea
       errorRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [error]);
+  useEffect(() => {
+    onDiagnostic("CREATE-FORM-READY", { screen: "create", form: "create-table", submitButton: "present" });
+  // The parent owns the stable diagnostic log; this records only the initial form mount.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!activeRef.current || coordinatorRef.current?.isBusy) return;
-    const data = new FormData(event.currentTarget);
-    const name = String(data.get("tableName") ?? "").trim();
-    const host = String(data.get("hostName") ?? "").trim();
-    const stack = Number(data.get("stack"));
-    const small = Number(data.get("smallBlind"));
-    const big = Number(data.get("bigBlind"));
-    const hostMode = data.get("hostMode") === "observer" ? "observer" : "seated";
-    const input: CreateTableInput = { tableName: name, hostName: host, seatCount: seats, startingStack: stack, smallBlind: small, bigBlind: big, hostMode };
-    const validationError = validateCreateTable(input);
-    if (validationError) { setError(validationError); return; }
-    const coordinator = coordinatorRef.current;
-    if (!coordinator) return;
-    const idempotencyKey = coordinator.begin(input);
-    if (!idempotencyKey) return;
-    setError("");
-    setSubmitting(true);
+    if (!activeRef.current || coordinatorRef.current?.isBusy) {
+      onDiagnostic("CREATE-SUBMIT-IGNORED", { active: activeRef.current, busy: coordinatorRef.current?.isBusy ?? false });
+      return;
+    }
+    let coordinator: CreateSubmissionCoordinator | null = null;
+    let failureStage = "client";
     try {
+      const data = new FormData(event.currentTarget);
+      const name = String(data.get("tableName") ?? "").trim();
+      const host = String(data.get("hostName") ?? "").trim();
+      const stack = Number(data.get("stack"));
+      const small = Number(data.get("smallBlind"));
+      const big = Number(data.get("bigBlind"));
+      const hostMode = data.get("hostMode") === "observer" ? "observer" : "seated";
+      const input: CreateTableInput = { tableName: name, hostName: host, seatCount: seats, startingStack: stack, smallBlind: small, bigBlind: big, hostMode };
+      const inputDetails: DiagnosticDetails = { tableNameLength: name.length, hostNameLength: host.length, seatCount: seats, startingStack: stack, smallBlind: small, bigBlind: big, hostMode, online: navigator.onLine, visibility: document.visibilityState };
+      onDiagnostic("CREATE-FORM-SUBMIT", inputDetails);
+      const validationError = validateCreateTable(input);
+      if (validationError) {
+        onDiagnostic("CREATE-VALIDATION-FAIL", { ...inputDetails, validationMessage: validationError });
+        setError(validationError);
+        return;
+      }
+      onDiagnostic("CREATE-VALIDATION-PASS", { ...inputDetails, validation: "client-pass" });
+      failureStage = "coordinator";
+      coordinator = coordinatorRef.current;
+      if (!coordinator) {
+        onDiagnostic("CREATE-COORDINATOR-MISSING", { errorName: "CoordinatorUnavailable", errorMessage: "Create submission coordinator was not available." });
+        setError("Unable to create table. Please reload and try again.");
+        return;
+      }
+      const idempotencyKey = coordinator.begin(input);
+      if (!idempotencyKey) {
+        onDiagnostic("CREATE-SUBMIT-DUPLICATE-IGNORED", { reason: "coordinator-busy" });
+        return;
+      }
+      setError("");
+      setSubmitting(true);
+      failureStage = "request";
+      onDiagnostic("CREATE-REQUEST-START", { method: "POST", path: "/api/tables", credentials: "same-origin", contentType: "application/json", originHeader: "present", idempotencyKey: "present" });
       const result = await submitCreateTable<CanonicalSnapshot>(input, idempotencyKey);
-      if (!activeRef.current) return;
+      onDiagnostic("CREATE-RESPONSE-SUCCESS", { httpStatus: result.responseDiagnostics.httpStatus, statusText: result.responseDiagnostics.statusText, contentType: result.responseDiagnostics.contentType, responseCode: result.responseDiagnostics.responseCode, responseSnippet: result.responseDiagnostics.responseSnippet, payloadKeys: result.responseDiagnostics.payloadKeys?.join(","), replayed: result.replayed, viewerRole: result.snapshot.viewer.role, snapshot: "present", joinUrl: "present", recovery: "present" });
+      if (!activeRef.current) {
+        onDiagnostic("CREATE-RESULT-IGNORED", { reason: "component-stopped" });
+        return;
+      }
       coordinator.complete();
       setSubmitting(false);
-      onCreate({ tableId: result.snapshot.tableId, seatCount: seats, code: result.snapshot.code, tableName: result.snapshot.name, joinUrl: result.joinUrl, recoveryCapability: result.recoveryCapability, snapshot: result.snapshot });
+      failureStage = "navigation";
+      onDiagnostic("CREATE-NAVIGATION-CALL", { target: "hostLobby", snapshot: "present", sensitiveValues: "not-recorded" });
+      try {
+        onCreate({ tableId: result.snapshot.tableId, seatCount: seats, code: result.snapshot.code, tableName: result.snapshot.name, joinUrl: result.joinUrl, recoveryCapability: result.recoveryCapability, snapshot: result.snapshot });
+      } catch (reason) {
+        onDiagnostic("CREATE-NAVIGATION-THREW", { errorName: reason instanceof Error ? reason.name : typeof reason, errorMessage: reason instanceof Error ? reason.message : String(reason ?? "") });
+        throw reason;
+      }
     } catch (reason: unknown) {
-      if (!activeRef.current) return;
-      coordinator.finish();
+      if (!activeRef.current) {
+        onDiagnostic("CREATE-FAILURE-IGNORED", { reason: "component-stopped" });
+        return;
+      }
+      coordinator?.finish();
       setSubmitting(false);
+      const failure = getCreateFailureDiagnostics(reason);
+      onDiagnostic("CREATE-FAILURE", { stage: failureStage, kind: failure.kind, errorName: failure.errorName, errorMessage: failure.errorMessage, causeName: failure.causeName, httpStatus: failure.httpStatus, statusText: failure.statusText, contentType: failure.contentType, responseCode: failure.responseCode, responseSnippet: failure.responseSnippet, payloadKeys: failure.payloadKeys?.join(",") });
       setError(formatCreateError(reason));
     }
   };

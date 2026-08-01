@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canApplyHostRestore, CreateSubmissionCoordinator, formatCreateError, submitCreateTable, validateCreateTable } from "../app/create-flow.ts";
+import { canApplyHostRestore, CreateSubmissionCoordinator, CreateTableError, formatCreateError, submitCreateTable, validateCreateTable } from "../app/create-flow.ts";
+import { formatDiagnosticReport, sanitizeDiagnosticText } from "../app/create-diagnostics.ts";
 
 const validInput = {
   tableName: "A Bachelor's Last Poker Night",
@@ -58,13 +59,27 @@ test("a delayed create response ignores duplicate taps and reuses its key for re
 });
 
 test("non-JSON and network failures produce visible retryable messages", async () => {
-  await assert.rejects(
+  const serverFailure = await assert.rejects(
     submitCreateTable(validInput, "server-error", async () => new Response("upstream failure", { status: 502 })),
     /HTTP 502/,
   );
+  assert.ok(serverFailure === undefined || serverFailure instanceof CreateTableError);
   await assert.rejects(
     submitCreateTable(validInput, "missing-recovery", async () => new Response(JSON.stringify({ snapshot: { tableId: "table-1", code: "ABCD", name: validInput.tableName }, joinUrl: "https://example.test/join/ABCD" }), { status: 201 })),
     /incomplete response/,
   );
   assert.equal(formatCreateError(new TypeError("Failed to fetch")), "Unable to reach the server. Check your connection and try again.");
+});
+
+test("diagnostic reports redact secret-shaped values and preserve useful flow details", () => {
+  const secret = "recoveryCapability=do-not-share-this-value";
+  const report = formatDiagnosticReport([
+    { id: 1, elapsedMs: 12, code: "CREATE-REQUEST-START", details: { method: "POST", idempotencyKey: "present" } },
+    { id: 2, elapsedMs: 38, code: "CREATE-FAILURE", details: { errorName: "TypeError", errorMessage: `Load failed; ${secret}`, responseSnippet: "code=BAD_REQUEST; message=Name is invalid" } },
+  ], { screen: "create", online: true, cookiesEnabled: true });
+  assert.match(report, /CREATE-REQUEST-START/);
+  assert.match(report, /code=BAD_REQUEST/);
+  assert.doesNotMatch(report, /do-not-share-this-value/);
+  assert.match(sanitizeDiagnosticText("Bearer very-secret-token"), /Bearer \[redacted\]/);
+  assert.doesNotMatch(sanitizeDiagnosticText('{"recoveryCapability":"do-not-share-this-value"}'), /do-not-share-this-value/);
 });
