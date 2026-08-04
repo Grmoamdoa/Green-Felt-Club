@@ -1,6 +1,14 @@
 # Sites Compatibility Record
 
-Last updated: 2026-07-28
+Last updated: 2026-08-03
+
+## 2026-08-03 hosted Create Table evidence (read-only)
+
+- The public Site is active and public at access revision 4. Sites reports latest/live version 13 from source commit `093a3641045f1cb1d9de102e0c4af4087e5d9516`; the diagnostic branch HEAD at comparison time was `552f1c9`, whose newer commits add only the temporary local instrumentation and status record beyond the release record.
+- Public `GET /` and `GET /?gfc-debug=1` returned 200. The versioned client assets expose the normal Create Table form but no temporary diagnostic panel; `/sw.js` returned 404. The HTML response is not marked cacheable, and hashed assets advertise `public, max-age=0, must-revalidate`, so there is no direct evidence of a service-worker cache serving the diagnostic or stale app shell.
+- A wrong-origin `POST /api/tables` returned `403 CSRF_FAILED`. A correct-origin POST with an intentionally overlong table name returned `400 BAD_REQUEST` before any D1 write. No valid create POST was sent, so no table record was created and D1 schema/runtime compatibility was intentionally not exercised.
+- Recent Worker logs showed successful handling of the two probes, with 403/400 responses and no runtime exception or 5xx. The 24-hour error view also contained only expected unauthenticated state/icon requests. Production environment metadata lists the expected secret keys `COMPATIBILITY_PROBE_SECRET` and `GFC_RATE_LIMIT_SALT`; their values remain hidden by design.
+- Conclusion: the successful local phone runs are strong evidence against a generic mobile UI/browser defect. The public deployment differs from this worktree by the expected absence of local diagnostics, not by an identified functional release drift. First retry the public version in a fresh/private session; add a temporary hosted diagnostic only if the failure remains reproducible there.
 
 ## Locally validated shape
 

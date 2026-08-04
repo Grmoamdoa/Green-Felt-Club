@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-08-01
+Last updated: 2026-08-03
 
 ## Intended state
 
@@ -21,12 +21,13 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. The historical private release notes below cover Sites versions 4–7; the Create Table correction first shipped in version 12 from `96cc609f840654f207914775b857d79260d2e624`, and the current public Site is version 13 from release-record commit `093a3641045f1cb1d9de102e0c4af4087e5d9516`. On 2026-08-01, production evidence isolated a Create Table client restoration race and pre-D1 validation rejection: a delayed saved-session response could overwrite explicit Create navigation, while the UI permitted a 25+ character table name that the server rejected as opaque `BAD_REQUEST`. The published correction preserves automatic restore only while the user remains on Start, accepts table names up to 48 characters while keeping host/player names at 24, returns field-specific errors, and makes create busy/retry/idempotent recovery behavior visible. Production API and browser smokes created the exact reported table and confirmed the restore guard; real-device and game-night acceptance remain owner-dependent.
+Milestones 2–5 and the Milestone 6 automated gate are complete. The historical private release notes below cover Sites versions 4–7; the Create Table correction first shipped in version 12 from `96cc609f840654f207914775b857d79260d2e624`, and the current public Site is version 13 from release-record commit `093a3641045f1cb1d9de102e0c4af4087e5d9516`. On 2026-08-01, production evidence isolated a Create Table client restoration race and pre-D1 validation rejection: a delayed saved-session response could overwrite explicit Create navigation, while the UI permitted a 25+ character table name that the server rejected as opaque `BAD_REQUEST`. The published correction preserves automatic restore only while the user remains on Start, accepts table names up to 48 characters while keeping host/player names at 24, returns field-specific errors, and makes create busy/retry/idempotent recovery behavior visible. Production API and browser smokes created the exact reported table and confirmed the restore guard. The supervisor’s same-phone local runs using both debug and LAN URLs also pass without reproducing the issue. Read-only hosted checks show the live version intentionally lacks only the newer local diagnostic commits; they found no runtime exception or 5xx, while D1/schema behavior remains untested by the data-free probes. Real-device and game-night acceptance remain owner-dependent.
 
 ## Next actions
 
-1. Repeat the Create Table interruption/retry smoke on a physical phone over cellular data; the production long-name and delayed-restore checks already pass.
-2. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
+1. Retry the public version in a fresh/private session under the original failing conditions and confirm the live version/source/runtime alignment; the successful local smoke is evidence against a generic mobile/browser issue.
+2. Do not deploy a hosted diagnostic unless the public failure is reproduced after that alignment. If it is reproduced, use one short-lived query-gated build; otherwise remove or disable the local panel and continue the existing latency/convergence work.
+3. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -42,6 +43,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The historical
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-03: Same-phone local runs using both `?gfc-debug=1` and the printed LAN URL completed normally with no diagnostic report. Read-only Sites inspection confirmed public version 13 at access revision 4 from `093a3641045f1cb1d9de102e0c4af4087e5d9516`, while the diagnostic branch HEAD at comparison time was `552f1c9`; the public assets contain no temporary diagnostic panel. Public GETs returned 200, wrong-origin and intentionally invalid create POSTs returned the expected 403/400 responses without creating records, and recent Worker logs showed no runtime exception or 5xx. `/sw.js` is absent and hashed assets are revalidated; the safe requests did not exercise D1, so schema/runtime mismatch is not resolved. The next step is public fresh-session reproduction and revision alignment, not an immediate hosted diagnostic deployment.
 
 - 2026-07-28: Initial consolidated project package created.
 - 2026-07-28: Implemented local Milestone 1 static phone prototype with code-native UI, generated QR, mocked state variants, viewer-relative seat anchoring, accessible modal overlays, and concept-image source-reference tests. Public deployment and the deployed Sites compatibility spike remain deferred.

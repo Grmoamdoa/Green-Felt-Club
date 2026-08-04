@@ -25,9 +25,10 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The Create Tab
 
 ## Next actions
 
-1. The phone smoke using both `?gfc-debug=1` and the terminal’s printed LAN URL did not reproduce the Create Table failure. Keep the temporary panel available for an exact failing-condition or interrupted-request retry; otherwise disable/remove it and record the check as a non-reproduction.
-2. Implement and regression-test the narrow latency fast path: weak ETag matching, batched D1 reads with unchanged security/CAS semantics, and start-to-start poll scheduling.
-3. Repeat the multi-device convergence and action-latency exercise against the corrected build; after that, the owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
+1. Treat the successful local phone runs as evidence against a generic mobile/browser defect. The temporary panel remains available locally only for an exact failing-condition or interrupted-request retry.
+2. Before any hosted diagnostic build, align the supervisor’s reproduction with the public Sites version 13 source/runtime. Read-only inspection found the live version 13 source at `093a3641045f1cb1d9de102e0c4af4087e5d9516`; the diagnostic branch HEAD at comparison time was `552f1c9`, whose newer commits are the temporary local diagnostics and non-reproduction record. The public artifact therefore correctly lacks the local panel.
+3. If the failure still reproduces on the public revision after a fresh/private-session retry, use one short-lived hosted diagnostic build; otherwise disable/remove the local panel and continue the latency/convergence work. No hosted deployment or valid create request was made in this investigation.
+4. Repeat the multi-device convergence and action-latency exercise against the corrected build; after that, the owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -43,6 +44,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The Create Tab
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-03: Read-only hosted comparison confirmed public Sites version 13 is live at access revision 4 from `093a3641045f1cb1d9de102e0c4af4087e5d9516`, while the diagnostic branch HEAD at comparison time was `552f1c9`. Public `GET /` and `?gfc-debug=1` both returned 200; the hashed client assets contained no temporary diagnostic panel. A wrong-origin `POST /api/tables` returned `403 CSRF_FAILED`, and a correct-origin intentionally overlong table name returned `400 BAD_REQUEST` before any record could be created. Recent Worker logs showed only those expected responses plus missing icon requests, with no runtime exception or 5xx. The Site exposes no service worker, uses revalidated hashed assets, and lists the expected secret runtime keys with values withheld; the safe probes did not reach D1, so they do not prove or disprove a production schema mismatch. The smallest next step is a fresh public reproduction/version alignment, not an immediate hosted diagnostic deployment.
 
 - 2026-08-03: Supervisor tested the local diagnostics build from a phone using both the debug-query URL and the printed LAN URL. The page and Create Table flow worked normally, the diagnostics mechanism was reachable, and the reported failure did not reproduce; no diagnostic report was available. The temporary panel remains available pending an exact failing-condition retry or a decision to remove it as a non-reproduction.
 
