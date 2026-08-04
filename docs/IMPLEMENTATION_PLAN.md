@@ -1,6 +1,6 @@
 # Green Felt Club Implementation Plan
 
-Last updated: 2026-08-01
+Last updated: 2026-08-03
 
 > The decision-complete execution contract for the compatibility gate and Milestones 2–4 is now maintained in `docs/MILESTONES_2_4_MASTER_PLAN.md`. It supersedes unresolved choices and illustrative contracts in older planning notes.
 
@@ -17,7 +17,7 @@ Last updated: 2026-08-01
 - Added a temporary query-gated panel to the Start/Create/Host Lobby flow. Open the app with `?gfc-debug=1`, press `Create table`, and the panel records the saved-host restore race, navigation, form/validation state, request start, HTTP status/content type, sanitized response code/message/snippet, API/network exceptions, success payload shape, storage handoff, and navigation/render failures.
 - The panel is deliberately non-blocking, has `Copy diagnostics`, manual-select text, screenshot-friendly sizing, and an explicit `TEMPORARY_CREATE_DIAGNOSTICS_ENABLED` switch for removal/gating. It never records table/host names, IDs, codes, URLs, cookies, tokens, passwords, CSRF values, idempotency values, recovery capabilities, or full response bodies; secret-shaped text is redacted before display.
 - Local validation after the instrumentation passes the focused Create/diagnostic tests, full build-backed suite (58 tests: 46 passed, 12 intentional API skips), lint, TypeScript, and `git diff --check`. The branch is ready for the supervisor’s phone run; no hosted deployment was performed in this pass.
-- Next: run the local debug build from a phone over the same network, reproduce the Create Table attempt (including an interrupted request/retry if possible), then send back the copied report or a screenshot. After that, remove or disable this temporary panel and continue the physical-phone interrupted-request/retry acceptance check.
+- 2026-08-03: Supervisor tested both the debug-query URL and the terminal’s printed LAN URL on a phone; the app and diagnostics path worked, but the Create Table failure did not reproduce and no diagnostic report was produced. Keep the temporary panel available for a retry under the original failing conditions. Next: either capture a report during an actual failure/interrupted retry or disable/remove the temporary panel and close the physical-phone check as a non-reproduction.
 
 ## Completed in this pass
 

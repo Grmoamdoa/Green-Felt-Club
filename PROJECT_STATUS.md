@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-08-01
+Last updated: 2026-08-03
 
 ## Intended state
 
@@ -25,7 +25,7 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The Create Tab
 
 ## Next actions
 
-1. Run the local temporary diagnostics build on a phone with `?gfc-debug=1`, press `Create table`, and send the copied/screenshot report; include an interrupted request and same-key retry if possible. Then remove/disable the temporary instrumentation and repeat the clean Create Table smoke over cellular data.
+1. The phone smoke using both `?gfc-debug=1` and the terminal’s printed LAN URL did not reproduce the Create Table failure. Keep the temporary panel available for an exact failing-condition or interrupted-request retry; otherwise disable/remove it and record the check as a non-reproduction.
 2. Implement and regression-test the narrow latency fast path: weak ETag matching, batched D1 reads with unchanged security/CAS semantics, and start-to-start poll scheduling.
 3. Repeat the multi-device convergence and action-latency exercise against the corrected build; after that, the owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
@@ -43,6 +43,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The Create Tab
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-03: Supervisor tested the local diagnostics build from a phone using both the debug-query URL and the printed LAN URL. The page and Create Table flow worked normally, the diagnostics mechanism was reachable, and the reported failure did not reproduce; no diagnostic report was available. The temporary panel remains available pending an exact failing-condition retry or a decision to remove it as a non-reproduction.
 
 - 2026-08-01: Added a temporary query-gated (`?gfc-debug=1`) mobile Create Table diagnostic overlay in the local worktree. It records sanitized stage codes for restore/navigation, form validation, request/HTTP/API/network failures, response shape, storage handoff, and render errors; it provides copy/manual-selection/screenshot output and redacts secret-shaped text without recording names, IDs, URLs, cookies, tokens, CSRF values, idempotency values, or recovery capabilities. Focused diagnostics, full build-backed tests (58 total: 46 passed, 12 intentional API skips), lint, TypeScript, and diff checks pass. No deployment was made; next is the supervisor’s physical-phone reproduction, then removal or disabling of the temporary instrumentation.
 
