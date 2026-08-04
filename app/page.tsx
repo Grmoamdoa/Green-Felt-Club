@@ -9,6 +9,8 @@ import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
 import { previewResultingStacks, previewSettlementAwards, settlementPotLabel } from "./settlement";
 import { getCanonicalMinTarget, getTableJoinUrl, projectTableSeats } from "./table-state.mjs";
 
+if (typeof window !== "undefined") window.dispatchEvent(new Event("gfc-client-module-evaluated"));
+
 type PlayerState = "acting" | "folded" | "all-in" | "disconnected" | "sitting-out" | "pending";
 
 type Player = {
@@ -182,6 +184,7 @@ export default function Home() {
   const navigate = (next: Screen) => { screenRef.current = next; setScreen(next); };
 
   useEffect(() => {
+    window.dispatchEvent(new Event("gfc-hydration-committed"));
     window.dispatchEvent(new Event("gfc-app-ready"));
   }, []);
 

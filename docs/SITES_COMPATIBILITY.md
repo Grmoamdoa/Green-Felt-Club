@@ -23,6 +23,14 @@ Last updated: 2026-08-03
 - Read-only verification of `https://green-felt-club-compatibility.jetbooster91.chatgpt.site/?gfc-debug=1` with an iPhone Safari user agent returned HTTP 200 and found the inline `gfc-boot-diagnostics` marker before the `_R_` bootstrap. The public HTML contains the temporary boot report UI source and `gfc-app-ready` signal. No record-creating request was sent during deployment verification.
 - Next: the supervisor opens the public URL with `?gfc-debug=1`, presses Create Table once, and sends the sanitized boot report or a screenshot. After diagnosis, remove/disable the temporary instrumentation or make a separately reviewed compatibility fix.
 
+## 2026-08-03 iPhone bootstrap execution follow-up — local only
+
+- The additional iPhone trace rules out the previously suspected delivery path: CSS applied, all seven modulepreload asset load events fired, and the page reached `window.load`; nevertheless `appReady` stayed false through the 8-second watchdog and no bootstrap error/rejection appeared. The raw/un-styled public screenshot plus this trace is consistent with a hosted/iPhone execution or streamed-script ordering problem, not a Create API request failure.
+- The exact v14 artifact and dependency path were inspected. Vinext/plugin-RSC intentionally supplies React’s bootstrap as a classic inline `_R_` script containing a dynamic import of the hashed `index` client entry. A current Mac Safari 26.5 classic-import probe and the local app both work, so root-cause confidence is moderate rather than conclusive for the user’s iPhone version.
+- The local follow-up adds a temporary independent `type="module"` loader beside the existing bootstrap. It imports the same generated entry URL selected from modulepreload links, using the ES module cache to avoid duplicate module evaluation. It also adds sanitized capability, `_R_` insertion, module start/resolution/error, client-module-evaluation, and hydration-commit codes. The normal no-bundle reload fallback remains available.
+- Local rendered HTML puts the module fallback before `_R_`; focused tests, build, lint, TypeScript, diff checks, and local Mac Safari validation pass. No hosting or public Site mutation was made in this follow-up, and no browser navigation or mutation was performed; after a later narrow permission, only the already-selected public tab’s exact URL/visible state was inspected.
+- Next step: obtain fresh explicit approval before deploying this exact local follow-up to the existing public Site for one short-lived iPhone test. Do not change access, environment variables, D1 schema, or unrelated hosting metadata.
+
 ## Locally validated shape
 
 - The project uses Vinext with Vite and the Sites Vite plugin.
