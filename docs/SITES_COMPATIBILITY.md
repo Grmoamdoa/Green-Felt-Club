@@ -31,6 +31,12 @@ Last updated: 2026-08-03
 - Local rendered HTML puts the module fallback before `_R_`; focused tests, build, lint, TypeScript, diff checks, and local Mac Safari validation pass. No hosting or public Site mutation was made in this follow-up, and no browser navigation or mutation was performed; after a later narrow permission, only the already-selected public tab’s exact URL/visible state was inspected.
 - Next step: obtain fresh explicit approval before deploying this exact local follow-up to the existing public Site for one short-lived iPhone test. Do not change access, environment variables, D1 schema, or unrelated hosting metadata.
 
+## 2026-08-03 public deployment of the bootstrap fallback
+
+- With explicit approval, application commit `d5c11cc5d5da76d18aad829b9c7ed8f53de26a19` was pushed to the configured source branch, saved as Sites version 15, and deployed successfully to `https://green-felt-club-compatibility.jetbooster91.chatgpt.site`. Access remains public at revision 4; no environment variables, D1 schema, or unrelated hosting metadata changed.
+- Terminal HTTP verification with an iPhone Safari user agent returned `200` and `text/html; charset=utf-8`. The deployed HTML positions `gfc-module-bootstrap` at byte 18360, `type="module"` at 18412, the new stage markers at 16938–17288, and `_R_` at 22379; all fallback/stage markers occur before `_R_`. The public URL is unchanged.
+- Next: the supervisor opens `/?gfc-debug=1` on the affected iPhone, presses Create Table once, and sends the sanitized boot report or screenshot. This status record is a separate docs-only follow-up and is not part of deployed version 15.
+
 ## Locally validated shape
 
 - The project uses Vinext with Vite and the Sites Vite plugin.

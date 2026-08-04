@@ -31,6 +31,12 @@ Last updated: 2026-08-03
 - Focused boot tests, local rendered-HTML inspection, local Mac Safari validation, build, lint, TypeScript, and `git diff --check` pass. No hosting, public deployment, record creation, or browser navigation/mutation was performed; after a later narrow permission, only the already-selected public tab’s exact URL/visible state was inspected.
 - Next: obtain fresh explicit approval before publishing this local-only follow-up as a short-lived public diagnostic/compatibility build. If the iPhone report reaches module-start/resolution and hydration, remove the temporary instrumentation/fallback after confirming the public path; otherwise use the new stage codes to target the remaining failure.
 
+## 2026-08-03 Safari bootstrap fallback — deployed in Sites version 15
+
+- With explicit approval, application commit `d5c11cc5d5da76d18aad829b9c7ed8f53de26a19` was pushed to the configured Sites source branch, packaged from the validated build, saved as version 15, and deployed to the existing public Site at access revision 4. This is the application deployment; the documentation update is a separate follow-up commit.
+- Terminal HTTP verification of `https://green-felt-club-compatibility.jetbooster91.chatgpt.site/?gfc-debug=1` with an iPhone Safari user agent returned HTTP 200. The deployed HTML contains `gfc-module-bootstrap` with `type="module"`, all new stage markers, and `_R_`; the module fallback and stage markers occur before `_R_`.
+- Next: the supervisor opens that URL on the affected iPhone, presses Create Table once, and sends the sanitized report or screenshot. After confirmation, remove or separately review the temporary fallback and diagnostics.
+
 ## Completed in this pass
 
 - Initialized the Sites-compatible Vinext application while preserving the planning package.
