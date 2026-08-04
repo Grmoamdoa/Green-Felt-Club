@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { createBrowserUuid } from "../../browser-uuid";
 import { clampWagerAmount, parseWagerAmount, reconcileWagerInput, wagerContextChanged, type WagerContext } from "../../player-dock-logic";
-import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "../../polling";
+import { remainingPollDelay, shouldDeduplicateWake, shouldWakePoll } from "../../polling";
 import { projectTableSeats } from "../../table-state.mjs";
 
 type Snapshot = { tableId: string; name: string; code: string; status: string; version: number; seatCount: number; settings: { smallBlind: number; bigBlind: number }; viewer: { sessionId?: string; playerId: string | null; role?: string; csrfToken?: string }; management?: { topUpRequests?: Record<string, { amount: number; reason: string }> }; legalActions?: string[]; hand?: { dealerSeat: number; street: string; actionSeat: number | null; currentBet: number; lastFullRaiseIncrement: number; awaitingStreetConfirmation: string | null; players: Array<{ id: string; seat: number; stack: number; streetCommitment: number; handCommitment: number; folded?: boolean; allIn?: boolean }> } | null; players: Array<{ playerId: string; seat: number | null; name: string; role: string; status: string; stack?: number }> };
@@ -67,14 +67,14 @@ export default function JoinClient({ code }: { code: string }) {
     let stopped = false; let inFlight = false; let etag = ""; let timer: ReturnType<typeof setTimeout>; let failures = 0; let lastWakeAt = 0; let generation = 0;
     const poll = async () => {
       if (stopped || inFlight) return;
-      inFlight = true; const requestGeneration = ++generation;
+      inFlight = true; const requestGeneration = ++generation; const startedAt = Date.now();
       try {
         const response = await fetch(`/api/tables/${snapshot.tableId}/state`, { credentials: "include", headers: { Origin: window.location.origin, ...(etag ? { "If-None-Match": etag } : {}) } });
         etag = response.headers.get("etag") ?? etag;
         if (response.status === 200) { const result = await response.json() as { snapshot?: Snapshot }; if (!stopped && requestGeneration === generation && result.snapshot) setSnapshot(result.snapshot); }
         failures = response.ok || response.status === 304 ? 0 : failures + 1;
       } catch { failures += 1; /* retry below; canonical balances remain unchanged */ }
-      finally { inFlight = false; if (!stopped) { const hidden = document.visibilityState === "hidden"; const delay = pollDelay({ phase: snapshot.status === "playing" ? "gameplay" : "lobby", hidden, failures }); timer = setTimeout(() => void poll(), delay); } }
+      finally { inFlight = false; if (!stopped) { const hidden = document.visibilityState === "hidden"; const delay = remainingPollDelay({ phase: snapshot.status === "playing" ? "gameplay" : "lobby", hidden, failures }, Date.now() - startedAt); timer = setTimeout(() => void poll(), delay); } }
     };
     const wake = (event: "visibilitychange" | "focus" | "pageshow" | "online") => { if (!shouldWakePoll(event, document.visibilityState as "visible" | "hidden") || !shouldDeduplicateWake(lastWakeAt, Date.now())) return; lastWakeAt = Date.now(); clearTimeout(timer); void poll(); };
     const onVisibility = () => wake("visibilitychange"); const onFocus = () => wake("focus"); const onPageshow = () => wake("pageshow"); const onOnline = () => wake("online");

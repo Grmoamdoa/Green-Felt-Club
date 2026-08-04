@@ -10,6 +10,10 @@ export function pollDelay({ phase, hidden, failures, jitter = Math.random() }: P
   return Math.max(baseline, Math.min(15_000, Math.round(backoff + boundedJitter)));
 }
 
+export function remainingPollDelay(schedule: PollSchedule, elapsedMs: number): number {
+  return Math.max(0, pollDelay(schedule) - Math.max(0, elapsedMs));
+}
+
 export function shouldWakePoll(event: "visibilitychange" | "focus" | "pageshow" | "online", visibility: "visible" | "hidden"): boolean {
   return event !== "visibilitychange" ? true : visibility === "visible";
 }

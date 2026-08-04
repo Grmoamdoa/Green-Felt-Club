@@ -21,12 +21,12 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 18 from application commit `701e0812d330806864505d158a652cab3b434c49` is the current public release at unchanged access revision 4. It preserves Vinext 1.0.0-beta.4, the force-static Safari-safe landing route, the version 17 diagnostic cleanup, and hardened Create-flow response handling. It adds the measured Concept 12 player decision dock, removes nested gameplay shells and branding, supports direct and stepped wager entry with live-bound reconciliation, and routes browser idempotency keys through secure UUID v4 native/fallback generation. The production deployment completed successfully without environment-variable, D1, or access-policy changes. Physical-phone dock review, the previously audited multiplayer convergence/latency work, and owner game-night acceptance remain outstanding.
+Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 18 from application commit `701e0812d330806864505d158a652cab3b434c49` is the current public release at unchanged access revision 4. The audited latency fast path has now been forward-ported onto the current version-18 source on local branch `codex/forward-port-latency`: conditional polling weak-matches validators, host and player polling run on a start-to-start cadence, and independent D1 authentication, snapshot, and command-preflight reads are batched without changing origin, role, idempotency, or CAS boundaries. The current Safari-safe static route, Create-flow hardening, browser UUID fallback, and measured player decision dock are preserved. Build, lint, TypeScript, the 65-test suite, and fresh-D1 Milestone 2/4/5/6 gates pass, including six clients completing 50 convergent hands. This latency integration has not been published; production percentiles, physical-phone dock review, and owner game-night acceptance remain outstanding.
 
 ## Next actions
 
-1. Review the redesigned player controls in a real authenticated hand on a 390×844-class physical phone, including Check, Call, minimum raise, maximum-stack clamping, All In, and browser-chrome clearance.
-2. Repeat the multi-device convergence/action-latency exercise against public version 18.
+1. Review and explicitly approve publication of `codex/forward-port-latency` without changing access, environment variables, or D1.
+2. After publication, compare production state/command wall-time and end-to-end action-propagation percentiles with the version-18 baseline while exercising the redesigned controls on 390×844-class physical phones.
 3. Run `docs/BETA_ACCEPTANCE.md` on real portrait phones and perform final game-night acceptance.
 
 ## Resolved product decisions
@@ -43,6 +43,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-04: Forward-ported the isolated latency fast path onto the current version-18 source on `codex/forward-port-latency`. Added weak ETag comparison, start-to-start lifecycle-aware polling in the current host and player clients, batched D1 expiry/authentication/snapshot/command-preflight reads, and combined latency regressions with the newer Safari, Create-flow, UUID, and player-dock coverage. The normal accepted-command path is reduced from roughly eleven D1 crossings to three; unchanged state polls use two and changed polls use three. Build, lint, TypeScript, 65 tests, and fresh-D1 Milestone 2/4/5/6 gates pass, including six clients completing 50 convergent hands. No deployment, public access, environment, or D1 change was made; production percentile measurement remains next after explicit publication approval.
 
 - 2026-08-04: With explicit approval of the existing public access level, deployed exact integrated application commit `701e0812d330806864505d158a652cab3b434c49` as public Sites version 18. The release preserves the Safari-safe force-static wrapper and Vinext 1.0.0-beta.4, keeps the remote Create-flow hardening, adds the measured Concept 12 player dock without gameplay branding, and replaces unsupported browser `crypto.randomUUID()` calls with secure native/fallback UUID v4 generation. The deployment succeeded at unchanged access and environment revision; no D1 schema or environment values changed. This status update is a separate documentation-only follow-up and is not part of version 18.
 

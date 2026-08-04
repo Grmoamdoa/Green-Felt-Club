@@ -21,13 +21,13 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. The current public Site is version 17 from application commit `ad4ff5f8f6c7a4534f53fa05dcd3bb7c3f7b949d` at unchanged access revision 4. The affected iPhone confirmed the Safari fix and working Create Table on version 16; version 17 removes all temporary boot/Create diagnostics while retaining the Safari-safe Vinext pin and force-static route. Production verification returned HTTP 200 from the static cache, preserved the corrected stream/module ordering, and found no diagnostic markers in the HTML or six loaded JavaScript assets. The incident is complete. Real-device multiplayer and game-night acceptance remain owner-dependent.
+Milestones 2–5 and the Milestone 6 automated gate are complete. The current public Site is version 18 from application commit `701e0812d330806864505d158a652cab3b434c49` at unchanged access revision 4. It retains the Safari-safe Vinext pin and force-static route and adds the measured player decision dock plus browser UUID compatibility. The audited latency fast path is now forward-ported locally on `codex/forward-port-latency`: weak ETags, start-to-start polling, and batched D1 reads preserve the current UI and security/CAS boundaries. Build, lint, TypeScript, 65 tests, and fresh-D1 Milestone 2/4/5/6 gates pass. The latency integration is not deployed; production percentiles, physical-phone review, and game-night acceptance remain.
 
 ## Next actions
 
-1. Repeat multi-device convergence/action-latency checks against version 17.
-2. Complete `docs/BETA_ACCEPTANCE.md` on real portrait phones.
-3. Perform final game-night acceptance.
+1. Review and explicitly approve publication of `codex/forward-port-latency`.
+2. Compare production percentiles and repeat physical-phone multi-device convergence/action-latency checks after publication.
+3. Complete `docs/BETA_ACCEPTANCE.md` and final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -43,6 +43,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The current pu
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-04: Forward-ported the latency fast path onto current version-18 source. Weak conditional validators now return `304`, polling uses start-to-start cadence, and independent D1 authentication/snapshot/command reads are batched while preserving security and CAS boundaries. Build, lint, TypeScript, 65 tests, and fresh-D1 Milestone 2/4/5/6 gates pass, including six clients completing 50 convergent hands. No deployment or external configuration changed; production measurement awaits explicit publication approval.
 
 - 2026-08-04: Deployed the approved diagnostics-free cleanup as public Sites version 17. Static-cache production verification retained the Safari-safe stream/module shape and found no diagnostic markers in the HTML or six loaded JavaScript assets. The Safari/Create incident is complete; this docs-only follow-up is not part of version 17.
 

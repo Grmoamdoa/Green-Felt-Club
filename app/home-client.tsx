@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserUuid } from "./browser-uuid";
 import { canApplyHostRestore, CreateSubmissionCoordinator, formatCreateError, submitCreateTable, validateCreateTable, type CreateTableInput, type Screen } from "./create-flow";
-import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
+import { remainingPollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
 import { previewResultingStacks, previewSettlementAwards, settlementPotLabel } from "./settlement";
 import { getCanonicalMinTarget, getTableJoinUrl, projectTableSeats } from "./table-state.mjs";
 
@@ -213,13 +213,13 @@ export default function Home() {
     let stopped = false; let inFlight = false; let etag = ""; let timer: ReturnType<typeof setTimeout>; let failures = 0; let lastWakeAt = 0; let generation = 0;
     const poll = async () => {
       if (stopped || inFlight) return;
-      inFlight = true; const requestGeneration = ++generation;
+      inFlight = true; const requestGeneration = ++generation; const startedAt = Date.now();
       try {
         const response = await fetch(`/api/tables/${canonicalHostSnapshot.tableId}/state`, { credentials: "include", headers: { Origin: window.location.origin, ...(etag ? { "If-None-Match": etag } : {}) } }); etag = response.headers.get("etag") ?? etag;
         if (response.status === 200) { const result = await response.json() as { snapshot?: CanonicalSnapshot }; if (!stopped && requestGeneration === generation && result.snapshot?.viewer.role === "host") setCanonicalHostSnapshot(result.snapshot); }
         failures = response.ok || response.status === 304 ? 0 : failures + 1;
       } catch { failures += 1; /* retry without changing the last canonical balance */ }
-      finally { inFlight = false; if (!stopped) { const hidden = document.visibilityState === "hidden"; const delay = pollDelay({ phase: canonicalHostSnapshot.status === "playing" ? "gameplay" : "lobby", hidden, failures }); timer = setTimeout(() => void poll(), delay); } }
+      finally { inFlight = false; if (!stopped) { const hidden = document.visibilityState === "hidden"; const delay = remainingPollDelay({ phase: canonicalHostSnapshot.status === "playing" ? "gameplay" : "lobby", hidden, failures }, Date.now() - startedAt); timer = setTimeout(() => void poll(), delay); } }
     };
     const wake = (event: "visibilitychange" | "focus" | "pageshow" | "online") => { if (!shouldWakePoll(event, document.visibilityState as "visible" | "hidden") || !shouldDeduplicateWake(lastWakeAt, Date.now())) return; lastWakeAt = Date.now(); clearTimeout(timer); void poll(); };
     const onVisibility = () => wake("visibilitychange"); const onFocus = () => wake("focus"); const onPageshow = () => wake("pageshow"); const onOnline = () => wake("online");
