@@ -21,13 +21,13 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 16 from application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` is the current public release at unchanged access revision 4. The affected iPhone now confirms the intended UI renders, the client module evaluates, hydration commits, and Create Table works. This closes the public Safari boot incident: Vinext 1.0.0-beta.4 plus the force-static landing route corrected the hosted stream/bootstrap ordering. The final phone report contained one `assetLabel` reference error inside the temporary reporter after the app was already healthy; it did not affect application behavior. A local cleanup removes both temporary boot/Create diagnostic systems and their event hooks/CSS while preserving the corrected framework and Create flow. Build, 59-test suite (47 passed, 12 intentional API skips), lint, TypeScript, generated-asset scan, and diff checks pass. Publishing that cleanup is the only remaining incident task; the previously audited multiplayer convergence/latency work and owner game-night acceptance remain outstanding.
+Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 17 from application commit `ad4ff5f8f6c7a4534f53fa05dcd3bb7c3f7b949d` is the current public release at unchanged access revision 4. The affected iPhone confirmed the intended UI renders and Create Table works on version 16; version 17 removes the complete temporary boot/Create diagnostic stack while preserving Vinext 1.0.0-beta.4 and the force-static landing route that corrected Safari. Post-deployment iPhone-user-agent verification returned HTTP 200 from the static cache, retained the corrected stream/module ordering, found no content after `</html>`, and found no diagnostic markers in the HTML or any of six loaded JavaScript assets. The public Safari/Create incident is complete. The previously audited multiplayer convergence/latency work and owner game-night acceptance remain outstanding.
 
 ## Next actions
 
-1. With explicit public-deployment approval, publish the validated diagnostics-free cleanup without changing access, environment variables, or D1.
-2. Confirm the ordinary public URL has no temporary diagnostic UI or diagnostic-only runtime error.
-3. Repeat the multi-device convergence/action-latency exercise and run `docs/BETA_ACCEPTANCE.md` for final game-night acceptance.
+1. Repeat the multi-device convergence/action-latency exercise against public version 17.
+2. Run `docs/BETA_ACCEPTANCE.md` on real portrait phones.
+3. Perform final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -43,6 +43,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-04: With explicit approval, deployed exact cleanup commit `ad4ff5f8f6c7a4534f53fa05dcd3bb7c3f7b949d` as public Sites version 17 without changing access, environment variables, or D1. Production verification returned HTTP 200 with static-cache hits, preserved the corrected Safari-safe stream/module shape, and found no temporary diagnostic markers in the HTML or any of six loaded JavaScript assets. The Safari/Create incident is complete. This status update is a separate docs-only follow-up and is not part of version 17.
 
 - 2026-08-04: The affected iPhone confirmed version 16 renders the intended UI and Create Table works. Its report reached client-module evaluation, hydration commit, and `BOOTSTRAP-SUCCESS` in 98 ms. The reported `assetLabel` reference error came only from the temporary watchdog's external-module label and did not block the app. Removed the complete temporary boot and Create diagnostic surfaces, event hooks, CSS, source files, and reporter-only tests; retained a regression that pins the Safari-safe Vinext version, force-static route, and absence of diagnostic hooks. Build, 59 tests, lint, TypeScript, asset scan, and diff checks pass. The cleanup is local pending explicit public-deployment approval.
 

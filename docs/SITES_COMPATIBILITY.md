@@ -45,7 +45,8 @@ Last updated: 2026-08-04
 - With explicit approval, exact application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` was pushed, packaged, saved as Sites version 16, and deployed to the existing public URL. Access remains public at revision 4; no environment variables or D1 schema changed, and no record-creating request was sent.
 - Read-only production verification with an iPhone Safari user agent returned HTTP 200 and static-cache hits. The HTML contains a real module entry and the current navigation-runtime data queue entirely before `</body>`; the legacy stream globals and inline import are absent, and nothing follows `</html>`.
 - The affected iPhone confirmed the intended UI and Create Table work. Its report reached client evaluation, hydration commit, and bootstrap success in 98 ms. The only runtime error was an `assetLabel` lookup inside the temporary reporter after it observed the new external module; the app remained healthy.
-- A local cleanup removes the full temporary boot/Create diagnostic stack and reporter-only styles/tests. Build, 59 tests, lint, TypeScript, generated-asset scan, and diff checks pass. Next: deploy the cleanup only with explicit approval, then confirm the ordinary public URL is debug-free.
+- The cleanup removes the full temporary boot/Create diagnostic stack and reporter-only styles/tests. Build, 59 tests, lint, TypeScript, generated-asset scan, and diff checks pass.
+- With explicit approval, exact cleanup commit `ad4ff5f8f6c7a4534f53fa05dcd3bb7c3f7b949d` was pushed, packaged, saved as Sites version 17, and deployed without changing access, environment variables, or D1. An iPhone-user-agent request returned HTTP 200 with static-cache hits, retained the corrected stream/module shape, and found no diagnostic markers in the HTML or six loaded JavaScript assets. The Safari/Create incident is complete.
 
 ## Locally validated shape
 

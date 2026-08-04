@@ -21,13 +21,13 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. The current public Site is version 16 from application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` at unchanged access revision 4. The affected iPhone confirms the intended UI renders and Create Table works; its trace reaches module evaluation, hydration commit, and bootstrap success in 98 ms. This closes the Safari boot failure. The trace's `assetLabel` reference error belongs only to the temporary reporter and occurred without affecting the hydrated app. A validated local cleanup removes all temporary boot/Create diagnostic UI, hooks, CSS, and source while retaining the Safari-safe Vinext pin and force-static route. Build, 59 tests, lint, TypeScript, asset scan, and diff checks pass. Cleanup deployment is pending; real-device multiplayer and game-night acceptance remain owner-dependent.
+Milestones 2–5 and the Milestone 6 automated gate are complete. The current public Site is version 17 from application commit `ad4ff5f8f6c7a4534f53fa05dcd3bb7c3f7b949d` at unchanged access revision 4. The affected iPhone confirmed the Safari fix and working Create Table on version 16; version 17 removes all temporary boot/Create diagnostics while retaining the Safari-safe Vinext pin and force-static route. Production verification returned HTTP 200 from the static cache, preserved the corrected stream/module ordering, and found no diagnostic markers in the HTML or six loaded JavaScript assets. The incident is complete. Real-device multiplayer and game-night acceptance remain owner-dependent.
 
 ## Next actions
 
-1. With explicit approval, publish the diagnostics-free cleanup without changing access, environment variables, or D1.
-2. Confirm the ordinary public URL contains no temporary debug surface.
-3. Complete `docs/BETA_ACCEPTANCE.md` and game-night acceptance.
+1. Repeat multi-device convergence/action-latency checks against version 17.
+2. Complete `docs/BETA_ACCEPTANCE.md` on real portrait phones.
+3. Perform final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -43,6 +43,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The current pu
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-04: Deployed the approved diagnostics-free cleanup as public Sites version 17. Static-cache production verification retained the Safari-safe stream/module shape and found no diagnostic markers in the HTML or six loaded JavaScript assets. The Safari/Create incident is complete; this docs-only follow-up is not part of version 17.
 
 - 2026-08-04: The affected iPhone confirmed the version 16 fix: intended UI, working Create Table, module evaluation, hydration commit, and bootstrap success. The only report error was inside the temporary diagnostic reporter itself. Removed all temporary boot/Create diagnostics locally; build, 59 tests, lint, TypeScript, asset scan, and diff checks pass. Public cleanup deployment awaits approval.
 

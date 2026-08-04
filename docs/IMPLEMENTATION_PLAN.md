@@ -45,7 +45,8 @@ Last updated: 2026-08-04
 - Generated Worker verification shows a real module entry, all React data scripts before `</body>`, no legacy data after `</html>`, and `X-Vinext-Cache: HIT` on the second request.
 - With explicit approval, exact application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` was saved and deployed as Sites version 16 without changing public access, environment variables, or D1. Production iPhone-user-agent verification returned HTTP 200 from the static cache and confirmed the corrected stream/module shape with nothing after `</html>`.
 - The affected iPhone then confirmed the intended UI and Create Table interaction. Its report reached module evaluation, hydration commit, and success in 98 ms; the lone `assetLabel` error was confined to the temporary reporter.
-- Removed the complete temporary boot/Create diagnostic stack locally while retaining the Vinext/static-route regressions. Build, 59-test suite (47 pass, 12 intentional API skips), lint, TypeScript, generated-asset scan, and diff checks pass. Next: publish this cleanup with explicit approval, then continue normal beta acceptance.
+- Removed the complete temporary boot/Create diagnostic stack while retaining the Vinext/static-route regressions. Build, 59-test suite (47 pass, 12 intentional API skips), lint, TypeScript, generated-asset scan, and diff checks pass.
+- With explicit approval, deployed exact cleanup commit `ad4ff5f8f6c7a4534f53fa05dcd3bb7c3f7b949d` as Sites version 17 without changing access, environment variables, or D1. Production verification found no diagnostic markers in the HTML or six loaded JavaScript assets and retained the corrected Safari-safe stream shape. The incident is complete; next is normal beta acceptance.
 
 ## Completed in this pass
 
