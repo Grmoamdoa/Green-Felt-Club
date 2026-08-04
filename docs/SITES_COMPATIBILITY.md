@@ -17,6 +17,12 @@ Last updated: 2026-08-03
 - Added an inline, independently styled `?gfc-debug=1` watchdog before the bootstrap. It records sanitized CSS load/error/timeout/style-probe and bootstrap start/success/error/timeout codes, summarized browser/online/visibility state, and has copy/manual selection plus Reload. It also shows a no-bundle fallback without the query, so a stylesheet or React failure is visible instead of leaving a dead page. Local rendered HTML places it before `_R_`; browser validation sees the success signal and the normal app together.
 - No hosting access, deployment, public record creation, or environment mutation was made. Because the failure now reproduces only on the public path, one short-lived hosted diagnostic deployment is justified as the next step, but it requires explicit approval.
 
+## 2026-08-03 temporary public diagnostic deployment
+
+- With explicit approval, the exact validated source commit `fbce9576fd34662937e0f8f4899eef21553ebe00` was pushed, packaged, saved as Sites version 14, and deployed successfully to the existing public Site. Access remains public at revision 4; environment variables, D1 schema, and unrelated hosting metadata were not changed.
+- Read-only verification of `https://green-felt-club-compatibility.jetbooster91.chatgpt.site/?gfc-debug=1` with an iPhone Safari user agent returned HTTP 200 and found the inline `gfc-boot-diagnostics` marker before the `_R_` bootstrap. The public HTML contains the temporary boot report UI source and `gfc-app-ready` signal. No record-creating request was sent during deployment verification.
+- Next: the supervisor opens the public URL with `?gfc-debug=1`, presses Create Table once, and sends the sanitized boot report or a screenshot. After diagnosis, remove/disable the temporary instrumentation or make a separately reviewed compatibility fix.
+
 ## Locally validated shape
 
 - The project uses Vinext with Vite and the Sites Vite plugin.
