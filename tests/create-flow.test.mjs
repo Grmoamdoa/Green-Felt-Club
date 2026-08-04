@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canApplyHostRestore, CreateSubmissionCoordinator, CreateTableError, formatCreateError, submitCreateTable, validateCreateTable } from "../app/create-flow.ts";
-import { formatDiagnosticReport, sanitizeDiagnosticText } from "../app/create-diagnostics.ts";
 
 const validInput = {
   tableName: "A Bachelor's Last Poker Night",
@@ -69,17 +68,4 @@ test("non-JSON and network failures produce visible retryable messages", async (
     /incomplete response/,
   );
   assert.equal(formatCreateError(new TypeError("Failed to fetch")), "Unable to reach the server. Check your connection and try again.");
-});
-
-test("diagnostic reports redact secret-shaped values and preserve useful flow details", () => {
-  const secret = "recoveryCapability=do-not-share-this-value";
-  const report = formatDiagnosticReport([
-    { id: 1, elapsedMs: 12, code: "CREATE-REQUEST-START", details: { method: "POST", idempotencyKey: "present" } },
-    { id: 2, elapsedMs: 38, code: "CREATE-FAILURE", details: { errorName: "TypeError", errorMessage: `Load failed; ${secret}`, responseSnippet: "code=BAD_REQUEST; message=Name is invalid" } },
-  ], { screen: "create", online: true, cookiesEnabled: true });
-  assert.match(report, /CREATE-REQUEST-START/);
-  assert.match(report, /code=BAD_REQUEST/);
-  assert.doesNotMatch(report, /do-not-share-this-value/);
-  assert.match(sanitizeDiagnosticText("Bearer very-secret-token"), /Bearer \[redacted\]/);
-  assert.doesNotMatch(sanitizeDiagnosticText('{"recoveryCapability":"do-not-share-this-value"}'), /do-not-share-this-value/);
 });

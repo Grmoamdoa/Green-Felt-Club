@@ -40,10 +40,12 @@ Last updated: 2026-08-04
 ## 2026-08-04 corrected Vinext stream — deployed in Sites version 16
 
 - The affected-phone screenshot confirms Sites version 15 still does not hydrate. The saved public HTML places the old Vinext React-data scripts after `</html>` and uses an immediate classic inline dynamic import for `_R_`; Cloudflare injects its edge challenge script before the trailing data stream. This production response shape is the narrowest evidence-backed cause of the Safari-only failure.
-- Updated only Vinext to exact `1.0.0-beta.4`, removed the temporary module-context importer, and made `/` a force-static server wrapper around the unchanged client application. The query-gated boot watchdog remains for the physical-phone verification.
-- A local Worker request now contains a real `type="module"` entry and the current navigation-runtime data queue entirely before `</body>`; nothing is appended after `</html>`. The first request populated the static route cache and the second returned `X-Vinext-Cache: HIT`. Build, 63 tests, lint, TypeScript, and diff checks pass.
+- Updated only Vinext to exact `1.0.0-beta.4`, removed the temporary module-context importer, and made `/` a force-static server wrapper around the unchanged client application.
+- A local Worker request contains a real `type="module"` entry and the current navigation-runtime data queue entirely before `</body>`; nothing is appended after `</html>`. The first request populated the static route cache and the second returned `X-Vinext-Cache: HIT`.
 - With explicit approval, exact application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` was pushed, packaged, saved as Sites version 16, and deployed to the existing public URL. Access remains public at revision 4; no environment variables or D1 schema changed, and no record-creating request was sent.
-- Read-only production verification with an iPhone Safari user agent returned HTTP 200 and static-cache hits. The HTML contains a real module entry and the current navigation-runtime data queue entirely before `</body>`; the legacy stream globals and inline import are absent, and nothing follows `</html>`. Next: retest `/?gfc-debug=1&v=16` on the affected iPhone.
+- Read-only production verification with an iPhone Safari user agent returned HTTP 200 and static-cache hits. The HTML contains a real module entry and the current navigation-runtime data queue entirely before `</body>`; the legacy stream globals and inline import are absent, and nothing follows `</html>`.
+- The affected iPhone confirmed the intended UI and Create Table work. Its report reached client evaluation, hydration commit, and bootstrap success in 98 ms. The only runtime error was an `assetLabel` lookup inside the temporary reporter after it observed the new external module; the app remained healthy.
+- A local cleanup removes the full temporary boot/Create diagnostic stack and reporter-only styles/tests. Build, 59 tests, lint, TypeScript, generated-asset scan, and diff checks pass. Next: deploy the cleanup only with explicit approval, then confirm the ordinary public URL is debug-free.
 
 ## Locally validated shape
 

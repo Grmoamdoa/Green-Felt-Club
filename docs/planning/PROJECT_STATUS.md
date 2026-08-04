@@ -21,12 +21,12 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. The current public Site is version 16 from application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` at unchanged access revision 4. The release pins Vinext 1.0.0-beta.4, removes the failed early-import fallback, makes `/` force-static, and retains the existing client application. Read-only production verification with an iPhone user agent returned HTTP 200 from the static cache and confirmed the corrected navigation-runtime stream entirely inside `<body>`, a real module bootstrap, no legacy stream globals, and nothing after `</html>`. Build, 63 tests, lint, TypeScript, and diff checks pass. Same-iPhone visual/interaction confirmation remains pending; real-device multiplayer and game-night acceptance remain owner-dependent.
+Milestones 2–5 and the Milestone 6 automated gate are complete. The current public Site is version 16 from application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` at unchanged access revision 4. The affected iPhone confirms the intended UI renders and Create Table works; its trace reaches module evaluation, hydration commit, and bootstrap success in 98 ms. This closes the Safari boot failure. The trace's `assetLabel` reference error belongs only to the temporary reporter and occurred without affecting the hydrated app. A validated local cleanup removes all temporary boot/Create diagnostic UI, hooks, CSS, and source while retaining the Safari-safe Vinext pin and force-static route. Build, 59 tests, lint, TypeScript, asset scan, and diff checks pass. Cleanup deployment is pending; real-device multiplayer and game-night acceptance remain owner-dependent.
 
 ## Next actions
 
-1. Retest `/?gfc-debug=1&v=16` on the same iPhone; confirm styling and Create Table interaction, and return the sanitized report only if the watchdog remains.
-2. Remove the temporary boot diagnostics after confirmation.
+1. With explicit approval, publish the diagnostics-free cleanup without changing access, environment variables, or D1.
+2. Confirm the ordinary public URL contains no temporary debug surface.
 3. Complete `docs/BETA_ACCEPTANCE.md` and game-night acceptance.
 
 ## Resolved product decisions
@@ -43,6 +43,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The current pu
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-04: The affected iPhone confirmed the version 16 fix: intended UI, working Create Table, module evaluation, hydration commit, and bootstrap success. The only report error was inside the temporary diagnostic reporter itself. Removed all temporary boot/Create diagnostics locally; build, 59 tests, lint, TypeScript, asset scan, and diff checks pass. Public cleanup deployment awaits approval.
 
 - 2026-08-04: With explicit approval, deployed exact application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` as public Sites version 16 without changing access, environment variables, or D1. Production verification confirms HTTP 200, static-cache hits, a real module bootstrap, the corrected navigation-runtime stream before `</body>`, and no content after `</html>`. Same-iPhone confirmation is next; this docs-only follow-up is not part of version 16.
 
