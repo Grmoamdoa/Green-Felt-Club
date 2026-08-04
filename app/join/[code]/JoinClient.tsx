@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { createBrowserUuid } from "../../browser-uuid";
+import { clampWagerAmount, parseWagerAmount, reconcileWagerInput, wagerContextChanged, type WagerContext } from "../../player-dock-logic";
 import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "../../polling";
 import { projectTableSeats } from "../../table-state.mjs";
 
@@ -42,7 +44,7 @@ function PlayerTableMap({ snapshot }: { snapshot: Snapshot }) {
 }
 
 export default function JoinClient({ code }: { code: string }) {
-  const [name, setName] = useState(""); const [snapshot, setSnapshot] = useState<Snapshot | null>(null); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const [amount, setAmount] = useState(""); const [topUpAmount, setTopUpAmount] = useState(""); const [topUpReason, setTopUpReason] = useState("");
+  const [name, setName] = useState(""); const [snapshot, setSnapshot] = useState<Snapshot | null>(null); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const [topUpAmount, setTopUpAmount] = useState(""); const [topUpReason, setTopUpReason] = useState("");
   useEffect(() => {
     let mounted = true;
     const restore = async () => {
@@ -88,7 +90,7 @@ export default function JoinClient({ code }: { code: string }) {
   }, [snapshot?.code, snapshot?.tableId, snapshot?.viewer.role]);
   const sendCommand = async (type: string, args: Record<string, unknown> = {}) => {
     if (!snapshot) return;
-    const response = await fetch(`/api/tables/${snapshot.tableId}/commands`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Origin: window.location.origin, "X-GFC-CSRF": snapshot.viewer.csrfToken ?? "" }, body: JSON.stringify({ expectedVersion: snapshot.version, idempotencyKey: crypto.randomUUID(), command: { type, ...args } }) });
+    const response = await fetch(`/api/tables/${snapshot.tableId}/commands`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Origin: window.location.origin, "X-GFC-CSRF": snapshot.viewer.csrfToken ?? "" }, body: JSON.stringify({ expectedVersion: snapshot.version, idempotencyKey: createBrowserUuid(), command: { type, ...args } }) });
     const result = await response.json() as { snapshot?: Snapshot; message?: string }; if (!response.ok) throw new Error(result.message ?? "That action is no longer current."); if (result.snapshot) setSnapshot(result.snapshot);
   };
   const join = async (event: FormEvent) => { event.preventDefault(); setBusy(true); setError(""); try { const lookup = await fetch(`/api/tables/lookup?code=${encodeURIComponent(code)}`, { credentials: "include" }); const metadata = await lookup.json() as Lookup; if (!lookup.ok || !metadata.joinable) throw new Error(metadata.message ?? "This table is not accepting players."); const response = await fetch(`/api/tables/${metadata.tableId}/join`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Origin: window.location.origin }, body: JSON.stringify({ name }) }); const result = await response.json() as JoinResult; if (!response.ok) throw new Error(result.message ?? "Unable to join table."); setSnapshot(result.snapshot); } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to join table."); } finally { setBusy(false); } };
@@ -96,8 +98,62 @@ export default function JoinClient({ code }: { code: string }) {
     const player = snapshot.players.find((item) => item.playerId === snapshot.viewer.playerId);
     const can = new Set(snapshot.legalActions ?? []); const activeHand = Boolean(snapshot.status === "playing" && snapshot.hand && snapshot.hand.street !== "settled"); const betweenHands = !activeHand && ["playing", "paused"].includes(snapshot.status);
     const handPlayer = snapshot.hand?.players.find((item) => item.id === snapshot.viewer.playerId); const minTarget = snapshot.hand?.currentBet ? snapshot.hand.currentBet + snapshot.hand.lastFullRaiseIncrement : snapshot.settings.bigBlind; const maxTarget = handPlayer ? handPlayer.streetCommitment + handPlayer.stack : 0;
+    const currentBet = snapshot.hand?.currentBet ?? 0; const owed = handPlayer ? Math.max(0, currentBet - handPlayer.streetCommitment) : 0;
+    const wagerStep = Math.max(1, snapshot.hand?.lastFullRaiseIncrement ?? snapshot.settings.bigBlind);
     const pendingTopUp = snapshot.viewer.playerId ? snapshot.management?.topUpRequests?.[snapshot.viewer.playerId] : undefined;
-    return <main className="app-shell gameplay-screen gameplay-screen--player"><div className="game-meta game-meta--player"><strong>{snapshot.name}</strong><small>Live table</small></div><PlayerTableMap snapshot={snapshot} /><section className="status-zone is-active" aria-live="polite" aria-atomic="true"><span>{activeHand ? snapshot.hand?.actionSeat === player?.seat ? "Your turn" : "Waiting for the table" : snapshot.status === "playing" ? "Waiting for the host to start a hand" : snapshot.status}</span><p>{player?.name ?? name} · seat {player?.seat ?? "—"}{activeHand ? ` · current bet ${snapshot.hand?.currentBet}` : ""}</p></section>{activeHand && <><div className="action-dock"><button className="button button--burgundy" disabled={!can.has("fold")} onClick={() => void sendCommand("fold").catch((error) => setError(error.message))}>Fold</button><button className="button button--primary" disabled={!can.has("check")} onClick={() => void sendCommand("check").catch((error) => setError(error.message))}>Check</button><button className="button button--gold" disabled={!can.has("call")} onClick={() => void sendCommand("call").catch((error) => setError(error.message))}>Call</button><button className="button button--gold" disabled={!can.has("all_in")} onClick={() => void sendCommand("all_in").catch((error) => setError(error.message))}>All in</button></div><div className="two-up"><label className="field-label" htmlFor="player-amount">Bet / raise to<input id="player-amount" type="number" min={minTarget} max={maxTarget} value={amount} onChange={(event) => setAmount(event.target.value)} /></label><button className="button button--primary" disabled={(!can.has("bet_to") && !can.has("raise_to")) || !Number.isSafeInteger(Number(amount)) || Number(amount) < minTarget || Number(amount) > maxTarget} onClick={() => void sendCommand(can.has("raise_to") ? "raise_to" : "bet_to", { amount: Number(amount) }).catch((error) => setError(error.message))}>{can.has("raise_to") ? "Raise to" : "Bet to"}</button></div></>}{betweenHands && can.has("request_top_up") && <div className="top-up-request"><span className="eyebrow">Between-hand top-up request</span>{pendingTopUp ? <p>Pending host review: +{pendingTopUp.amount} · {pendingTopUp.reason}</p> : <><div className="split-fields"><label><span>Amount</span><input type="number" min="1" value={topUpAmount} onChange={(event) => setTopUpAmount(event.target.value)} /></label><label><span>Reason</span><input maxLength={120} value={topUpReason} onChange={(event) => setTopUpReason(event.target.value)} /></label></div><button className="button button--secondary button--full" disabled={!Number.isSafeInteger(Number(topUpAmount)) || Number(topUpAmount) < 1 || !topUpReason.trim()} onClick={() => void sendCommand("request_top_up", { amount: Number(topUpAmount), reason: topUpReason }).catch((error) => setError(error.message))}>Request top-up</button></>}</div>}{error && <p className="inline-error" role="alert">{error}</p>}</main>;
+    return <main className="app-shell gameplay-screen gameplay-screen--player">
+      <div className="game-meta game-meta--player"><strong>{snapshot.name}</strong><small>Live table</small></div>
+      <PlayerTableMap snapshot={snapshot} />
+      <section className="status-zone is-active" aria-live="polite" aria-atomic="true"><span>{activeHand ? snapshot.hand?.actionSeat === player?.seat ? "Your turn" : "Waiting for the table" : snapshot.status === "playing" ? "Waiting for the host to start a hand" : snapshot.status}</span><p>{player?.name ?? name} · seat {player?.seat ?? "—"}{activeHand ? ` · ${owed ? `${owed} to call` : "check is free"}` : ""}</p></section>
+      {activeHand && <PlayerDecisionDock legalActions={[...can]} owed={owed} minTarget={minTarget} maxTarget={maxTarget} wagerStep={wagerStep} handStack={handPlayer?.stack} onCommand={sendCommand} onError={setError} />}
+      {betweenHands && can.has("request_top_up") && <div className="top-up-request"><span className="eyebrow">Between-hand top-up request</span>{pendingTopUp ? <p>Pending host review: +{pendingTopUp.amount} · {pendingTopUp.reason}</p> : <><div className="split-fields"><label><span>Amount</span><input type="number" min="1" value={topUpAmount} onChange={(event) => setTopUpAmount(event.target.value)} /></label><label><span>Reason</span><input maxLength={120} value={topUpReason} onChange={(event) => setTopUpReason(event.target.value)} /></label></div><button className="button button--secondary button--full" disabled={!Number.isSafeInteger(Number(topUpAmount)) || Number(topUpAmount) < 1 || !topUpReason.trim()} onClick={() => void sendCommand("request_top_up", { amount: Number(topUpAmount), reason: topUpReason }).catch((error) => setError(error.message))}>Request top-up</button></>}</div>}
+      {error && <p className="inline-error" role="alert">{error}</p>}
+    </main>;
   }
-  return <form className="join-form" onSubmit={join}><label className="field-label" htmlFor="join-name">Your name</label><input id="join-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={24} required autoFocus /><p className="helper">You will claim the lowest available seat.</p>{error && <p className="inline-error" role="alert">{error}</p>}<button className="button button--primary button--full" disabled={busy}>{busy ? "Joining…" : `Join ${code}`}</button></form>;
+  return <main className="app-shell start-screen"><div className="safe-wrap"><div className="brand" aria-label="Green Felt Club"><span className="brand-suits" aria-hidden="true">♠ ♦ ♣ ♥</span><h1>Green Felt Club</h1><p>Join table {code}</p></div><form className="join-form" onSubmit={join}><label className="field-label" htmlFor="join-name">Your name</label><input id="join-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={24} required autoFocus /><p className="helper">You will claim the lowest available seat.</p>{error && <p className="inline-error" role="alert">{error}</p>}<button className="button button--primary button--full" disabled={busy}>{busy ? "Joining…" : `Join ${code}`}</button></form></div></main>;
+}
+
+export function PlayerDecisionDock({ legalActions, owed, minTarget, maxTarget, wagerStep, handStack, onCommand, onError }: { legalActions: string[]; owed: number; minTarget: number; maxTarget: number; wagerStep: number; handStack?: number; onCommand: (type: string, args?: Record<string, unknown>) => Promise<unknown>; onError: (message: string) => void }) {
+  const can = new Set(legalActions);
+  const wagerAction: WagerContext["wagerAction"] = can.has("raise_to") ? "raise_to" : can.has("bet_to") ? "bet_to" : null;
+  const hasWagerAction = wagerAction !== null;
+  const wagerContext: WagerContext = { minTarget, maxTarget, hasWagerAction, wagerAction };
+  const [amount, setAmount] = useState(() => String(minTarget));
+  const [previousWagerContext, setPreviousWagerContext] = useState<WagerContext>(() => wagerContext);
+  const wagerInputChanged = wagerContextChanged(previousWagerContext, wagerContext);
+  const reconciledAmount = wagerInputChanged ? reconcileWagerInput({ ...previousWagerContext, amount }, wagerContext).amount : amount;
+  if (wagerInputChanged) {
+    setPreviousWagerContext(wagerContext);
+    setAmount(reconciledAmount);
+  }
+  const enteredAmount = parseWagerAmount(reconciledAmount);
+  const selectedAmount = enteredAmount ?? minTarget;
+  const validWagerAmount = hasWagerAction && enteredAmount !== null && enteredAmount >= minTarget && enteredAmount <= maxTarget;
+  const wagerLabel = wagerAction === "raise_to" ? "Raise" : "Bet";
+  const run = (type: string, args: Record<string, unknown> = {}) => void onCommand(type, args).catch((error: unknown) => onError(error instanceof Error ? error.message : "That action is no longer current."));
+  const adjustAmount = (delta: number) => {
+    if (!hasWagerAction || maxTarget < minTarget) return;
+    setAmount(String(clampWagerAmount(selectedAmount + delta, wagerContext)));
+  };
+
+  return <section className="player-decision-dock" aria-label="Player actions">
+    <div className="player-action-row">
+      <button className="button button--burgundy" disabled={!can.has("fold")} onClick={() => run("fold")}>Fold</button>
+      <button className="button button--primary" disabled={!can.has("check")} onClick={() => run("check")}>Check</button>
+      <button className="button button--gold" disabled={!can.has("call")} onClick={() => run("call")}>Call {owed}</button>
+    </div>
+    <div className="wager-composer">
+      <div className="wager-entry">
+        <div className="wager-input-stack">
+          <div className="amount-stepper">
+            <button type="button" aria-label={`Decrease ${wagerLabel.toLowerCase()} amount`} disabled={!hasWagerAction || selectedAmount <= minTarget} onClick={() => adjustAmount(-wagerStep)}>−</button>
+            <label htmlFor="player-amount"><span className="sr-only">{wagerLabel} to</span><input id="player-amount" inputMode="numeric" type="number" min={minTarget} max={maxTarget} step={1} value={reconciledAmount} aria-invalid={hasWagerAction && reconciledAmount.trim() !== "" && !validWagerAmount} onChange={(event) => setAmount(event.target.value)} disabled={!hasWagerAction} /></label>
+            <button type="button" aria-label={`Increase ${wagerLabel.toLowerCase()} amount`} disabled={!hasWagerAction || selectedAmount >= maxTarget} onClick={() => adjustAmount(wagerStep)}>+</button>
+          </div>
+          <button className="all-in-control" disabled={!can.has("all_in")} onClick={() => run("all_in")}>All in{handStack !== undefined ? ` · ${handStack.toLocaleString("en-CA")}` : ""}</button>
+        </div>
+        <button className="button button--gold wager-submit" disabled={!validWagerAmount} onClick={() => run(wagerAction ?? "bet_to", { amount: selectedAmount })}>{wagerLabel} to {selectedAmount.toLocaleString("en-CA")}</button>
+      </div>
+    </div>
+  </section>;
 }

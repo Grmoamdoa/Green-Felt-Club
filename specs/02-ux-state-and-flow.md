@@ -167,6 +167,14 @@ Dynamic lower region:
 
 Player plaques always keep identity and stack visible. Do not replace plaque contents with transient action text. The latest global action belongs in the recent-action header and complete history.
 
+When acting, the lower decision dock follows these interaction rules:
+
+- Fold, Check, and Call occupy one stable everyday-action row; Call includes the exact owed amount and server legality determines which actions are enabled.
+- Bet/Raise uses exact target copy and a real numeric input that accepts direct mobile-keyboard entry. Bounded ± controls are optional fine adjustments, not the only input method.
+- Direct and stepped values remain bounded by the current legal minimum and player's maximum target; the server remains authoritative for final legality.
+- All In is separate from the everyday action row and includes the remaining stack, reducing accidental taps without hiding the legal action.
+- The authenticated gameplay view owns one screen shell. Join branding and its outer frame unmount before the live table renders.
+
 ### Recent action and history
 
 - Header shows the most recently committed action, not an optimistic local action.
@@ -231,4 +239,3 @@ Danger actions are burgundy, separated, and never placed where a routine tap is 
 - Preserve action-button placement across state updates to reduce accidental taps.
 - Prevent browser zoom suppression; users must be allowed to zoom where needed.
 - Test common narrow and short portrait viewports, browser chrome expansion, and keyboard appearance.
-

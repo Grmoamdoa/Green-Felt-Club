@@ -76,6 +76,18 @@ Vintage handbill direction. Its recent-action/history idea influenced the approv
 
 Modern high-stakes direction. Retain possible ideas: raise presets and strong numeric hierarchy, only if they fit Green Felt Club.
 
+### `concepts/exploration/10-player-decision-dock.png`
+
+Annotated-device follow-up exploring a compact fixed decision dock. Retain the amount-aware Call label, three everyday actions, bounded amount stepper, dominant exact-target raise control, and visually separated All In action. The generated screen includes legacy brand space for comparison; it is not a production layout requirement.
+
+### `concepts/exploration/11-player-raise-composer.png`
+
+Alternate annotated-device follow-up with a calm two-stage action tray and Min/½ Pot/Pot raise presets. Review preferred the simpler Concept 10 direction, so these presets are not part of the current implementation.
+
+### `concepts/exploration/12-player-decision-dock-revised.png`
+
+Selected Concept 10 revision. Removes the redundant second `YOUR TURN` and `X TO CALL` strip immediately above the action buttons, preserves the single larger turn-status panel, and shows a caret in the wager amount to make direct numeric editing explicit. The ± buttons remain optional fine adjustments rather than the only input method. Only the lower player decision dock is implementation authority; the generated branding block is explicitly excluded. Exact measurements, tolerances, responsive evidence, and verification evidence are documented in `reference/player-decision-dock-contract.json` and `docs/PLAYER_DECISION_DOCK_IMPLEMENTATION.md`; the temporary browser fixture is removed after verification.
+
 ## Review rule
 
 When a new concept is approved:
@@ -85,4 +97,3 @@ When a new concept is approved:
 3. Document role, table state, data assumptions, dynamic behavior, and known artifacts here.
 4. Update the UX state specification if behavior changes.
 5. Update `PROJECT_STATUS.md`.
-

@@ -16,18 +16,19 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 - Defined host/player lobby and table-join concepts.
 - Defined a role-aware host-control overlay.
 - Generated six approved concept snapshots.
-- Preserved six exploratory concepts for design provenance.
+- Preserved the original six exploratory concepts and added six focused gameplay/settlement explorations for design provenance.
 - Documented screen states, transitions, technical architecture, poker logic, testing, and delivery phases.
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 17 from application commit `ad4ff5f8f6c7a4534f53fa05dcd3bb7c3f7b949d` is the current public release at unchanged access revision 4. The affected iPhone confirmed the intended UI renders and Create Table works on version 16; version 17 removes the complete temporary boot/Create diagnostic stack while preserving Vinext 1.0.0-beta.4 and the force-static landing route that corrected Safari. Post-deployment iPhone-user-agent verification returned HTTP 200 from the static cache, retained the corrected stream/module ordering, found no content after `</html>`, and found no diagnostic markers in the HTML or any of six loaded JavaScript assets. The public Safari/Create incident is complete. The previously audited multiplayer convergence/latency work and owner game-night acceptance remain outstanding.
+Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 17 from application commit `ad4ff5f8f6c7a4534f53fa05dcd3bb7c3f7b949d` is the current public release at unchanged access revision 4. The affected iPhone confirmed the intended UI renders and Create Table works on version 16; version 17 removes the complete temporary boot/Create diagnostic stack while preserving Vinext 1.0.0-beta.4 and the force-static landing route that corrected Safari. Post-deployment iPhone-user-agent verification returned HTTP 200 from the static cache, retained the corrected stream/module ordering, found no content after `</html>`, and found no diagnostic markers in the HTML or any of six loaded JavaScript assets. The public Safari/Create incident is complete. A validated local release candidate now adds the measured Concept 12 player decision dock, removes nested gameplay shells and branding, supports direct and stepped wager entry with live-bound reconciliation, and routes browser idempotency keys through secure UUID v4 native/fallback generation. The candidate preserves the Safari-safe static landing wrapper and remote Create-flow diagnostics hardening. Public deployment is prepared pending explicit confirmation of the Site's public access level. The previously audited multiplayer convergence/latency work and owner game-night acceptance remain outstanding.
 
 ## Next actions
 
-1. Repeat the multi-device convergence/action-latency exercise against public version 17.
-2. Run `docs/BETA_ACCEPTANCE.md` on real portrait phones.
-3. Perform final game-night acceptance.
+1. Publish the validated player-dock and UUID compatibility candidate after explicit confirmation that the existing public access level should remain unchanged.
+2. Review the redesigned player controls in a real authenticated hand on a 390×844-class physical phone, including Check, Call, minimum raise, maximum-stack clamping, All In, and browser-chrome clearance.
+3. Repeat the multi-device convergence/action-latency exercise against the resulting public version.
+4. Run `docs/BETA_ACCEPTANCE.md` on real portrait phones and perform final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -43,6 +44,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-04: Prepared the measured Concept 12 player decision dock and browser UUID compatibility release on top of the current version 17 source. The integration preserves the Safari-safe force-static wrapper, Vinext 1.0.0-beta.4, remote Create-flow diagnostics hardening, and prior cleanup history. The dock removes nested gameplay shells and branding, keeps Fold/Check/amount-aware Call, supports directly editable and stepped Bet/Raise targets with lifecycle clamping, and separates All In. Secure browser idempotency keys prefer native `randomUUID` and fall back to RFC 4122 v4 generation using `getRandomValues`. Local measurement, responsive, accessibility, interaction, build, lint, TypeScript, and regression evidence pass. Public deployment is prepared but not yet started because the Site is publicly accessible and that access level requires explicit confirmation.
 
 - 2026-08-04: With explicit approval, deployed exact cleanup commit `ad4ff5f8f6c7a4534f53fa05dcd3bb7c3f7b949d` as public Sites version 17 without changing access, environment variables, or D1. Production verification returned HTTP 200 with static-cache hits, preserved the corrected Safari-safe stream/module shape, and found no temporary diagnostic markers in the HTML or any of six loaded JavaScript assets. The Safari/Create incident is complete. This status update is a separate docs-only follow-up and is not part of version 17.
 

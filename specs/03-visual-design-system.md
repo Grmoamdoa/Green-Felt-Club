@@ -164,8 +164,10 @@ Names and stacks do not disappear to make room for recent actions.
 
 - Fixed lower dock during the acting state
 - Fold: burgundy
-- Check/Call: ivory or neutral high-contrast treatment
+- Check/Call: stable adjacent controls with the exact Call amount; server legality determines the enabled action
 - Bet/Raise: gold/ivory emphasis according to legal choices
+- Bet/Raise composer: directly editable numeric input, optional bounded ± fine adjustment, and one dominant exact-target submit control
+- All In: separated from everyday choices while remaining at least 44 CSS pixels tall and clearly available when legal
 - Exact action and amount included in text
 - Disabled state remains readable and explains why when necessary
 - Large enough for one-handed use without accidental neighboring taps
@@ -202,4 +204,3 @@ Used for Waiting for Host, Starting Game, Waiting for Player, Paused, All In, Fo
 - Contrast passes WCAG AA for normal text and essential controls.
 - Focus indicators are visible against felt, ivory, gold, and burgundy surfaces.
 - Layout remains usable with 200% text zoom where applicable.
-
