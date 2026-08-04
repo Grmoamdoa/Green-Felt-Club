@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-08-03
+Last updated: 2026-08-04
 
 ## Intended state
 
@@ -21,13 +21,13 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. The current public Site is version 15 from application commit `d5c11cc5d5da76d18aad829b9c7ed8f53de26a19` at access revision 4. The earlier Create restoration/validation correction remains verified, but version 15 still reproduces a distinct iPhone Safari boot failure before React attaches the Create handler. Public-response inspection found Vinext 0.0.50 emitting its classic inline bootstrap import before streamed React data that appears after `</html>`, with Cloudflare injecting an edge script between the document and that trailing stream. The local release candidate pins Vinext 1.0.0-beta.4, removes the temporary early-import fallback, makes `/` explicitly static, and preserves the interactive app as a client component. The rebuilt Worker response keeps all React data inside `<body>`, uses the current guarded module bootstrap, and serves the second request from the static cache. Build, 63 tests, lint, TypeScript, and diff checks pass. Deployment and same-iPhone confirmation remain pending; real-device multiplayer and game-night acceptance remain owner-dependent.
+Milestones 2–5 and the Milestone 6 automated gate are complete. The current public Site is version 16 from application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` at unchanged access revision 4. The release pins Vinext 1.0.0-beta.4, removes the failed early-import fallback, makes `/` force-static, and retains the existing client application. Read-only production verification with an iPhone user agent returned HTTP 200 from the static cache and confirmed the corrected navigation-runtime stream entirely inside `<body>`, a real module bootstrap, no legacy stream globals, and nothing after `</html>`. Build, 63 tests, lint, TypeScript, and diff checks pass. Same-iPhone visual/interaction confirmation remains pending; real-device multiplayer and game-night acceptance remain owner-dependent.
 
 ## Next actions
 
-1. With explicit approval, deploy the validated Vinext/static-route candidate without changing public access, environment variables, or D1 schema.
-2. Retest `/?gfc-debug=1` on the same iPhone; confirm styling and Create Table interaction, and return the sanitized report only if the watchdog remains.
-3. Remove the temporary boot diagnostics after confirmation, then complete `docs/BETA_ACCEPTANCE.md` and game-night acceptance.
+1. Retest `/?gfc-debug=1&v=16` on the same iPhone; confirm styling and Create Table interaction, and return the sanitized report only if the watchdog remains.
+2. Remove the temporary boot diagnostics after confirmation.
+3. Complete `docs/BETA_ACCEPTANCE.md` and game-night acceptance.
 
 ## Resolved product decisions
 
@@ -43,6 +43,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The current pu
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-04: With explicit approval, deployed exact application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` as public Sites version 16 without changing access, environment variables, or D1. Production verification confirms HTTP 200, static-cache hits, a real module bootstrap, the corrected navigation-runtime stream before `</body>`, and no content after `</html>`. Same-iPhone confirmation is next; this docs-only follow-up is not part of version 16.
 
 - 2026-08-03: Replaced the failed temporary bootstrap workaround with the upstream Vinext stream/bootstrap correction. The local candidate pins Vinext 1.0.0-beta.4, force-statically renders `/`, retains the existing client UI, and removes the early module importer. Generated Worker HTML now keeps React data inside `<body>` and uses the guarded module entry; repeat requests hit the static cache. Build, 63 tests, lint, TypeScript, and diff checks pass. No deployment or access change has been made.
 

@@ -1,6 +1,6 @@
 # Sites Compatibility Record
 
-Last updated: 2026-08-03
+Last updated: 2026-08-04
 
 ## 2026-08-03 hosted Create Table evidence (read-only)
 
@@ -37,12 +37,13 @@ Last updated: 2026-08-03
 - Terminal HTTP verification with an iPhone Safari user agent returned `200` and `text/html; charset=utf-8`. The deployed HTML positions `gfc-module-bootstrap` at byte 18360, `type="module"` at 18412, the new stage markers at 16938–17288, and `_R_` at 22379; all fallback/stage markers occur before `_R_`. The public URL is unchanged.
 - Next: the supervisor opens `/?gfc-debug=1` on the affected iPhone, presses Create Table once, and sends the sanitized boot report or screenshot. This status record is a separate docs-only follow-up and is not part of deployed version 15.
 
-## 2026-08-03 corrected Vinext stream candidate — local only
+## 2026-08-04 corrected Vinext stream — deployed in Sites version 16
 
 - The affected-phone screenshot confirms Sites version 15 still does not hydrate. The saved public HTML places the old Vinext React-data scripts after `</html>` and uses an immediate classic inline dynamic import for `_R_`; Cloudflare injects its edge challenge script before the trailing data stream. This production response shape is the narrowest evidence-backed cause of the Safari-only failure.
 - Updated only Vinext to exact `1.0.0-beta.4`, removed the temporary module-context importer, and made `/` a force-static server wrapper around the unchanged client application. The query-gated boot watchdog remains for the physical-phone verification.
 - A local Worker request now contains a real `type="module"` entry and the current navigation-runtime data queue entirely before `</body>`; nothing is appended after `</html>`. The first request populated the static route cache and the second returned `X-Vinext-Cache: HIT`. Build, 63 tests, lint, TypeScript, and diff checks pass.
-- No public deployment, access change, environment mutation, D1 migration, or record-creating request has been made. Next: deploy only with explicit approval, then retest the same public debug URL on the affected iPhone.
+- With explicit approval, exact application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` was pushed, packaged, saved as Sites version 16, and deployed to the existing public URL. Access remains public at revision 4; no environment variables or D1 schema changed, and no record-creating request was sent.
+- Read-only production verification with an iPhone Safari user agent returned HTTP 200 and static-cache hits. The HTML contains a real module entry and the current navigation-runtime data queue entirely before `</body>`; the legacy stream globals and inline import are absent, and nothing follows `</html>`. Next: retest `/?gfc-debug=1&v=16` on the affected iPhone.
 
 ## Locally validated shape
 

@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-08-03
+Last updated: 2026-08-04
 
 ## Intended state
 
@@ -21,12 +21,12 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 15 from application commit `d5c11cc5d5da76d18aad829b9c7ed8f53de26a19` remains the current public release at access revision 4 and still reproduces the iPhone Safari boot failure: raw/default-styled HTML, an inert Create Table control, and an 8-second bootstrap timeout despite successful CSS/modulepreload delivery. Public-response inspection isolated the production-only fault below the Create flow: Vinext 0.0.50 emits an immediate classic inline `import()` before its streamed React data has finished arriving, and Cloudflare inserts its edge script before the remaining data scripts that appear after `</html>`. The locally validated release candidate pins Vinext 1.0.0-beta.4, removes the temporary early-import fallback, makes `/` an explicitly static route, and keeps the existing interactive app in a client component. Its Worker response uses the current guarded navigation runtime, a real module entry, React data entirely inside `<body>`, and a static-cache hit on the second request. Build, 63-test suite (51 passed, 12 intentional API skips), lint, TypeScript, and diff checks pass. Public deployment and same-iPhone verification remain outstanding; the previously audited multiplayer convergence/latency work and owner game-night acceptance also remain outstanding.
+Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 16 from application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d` is now the current public release at unchanged access revision 4. It pins Vinext 1.0.0-beta.4, removes the temporary early-import fallback, makes `/` explicitly static, and preserves the existing interactive app as a client component. Post-deployment iPhone-user-agent verification returned HTTP 200 from the static cache and confirmed the corrected production shape: a real module entry, the guarded navigation runtime, all React data before `</body>`, no legacy stream globals, and no content after `</html>`. Build, 63-test suite (51 passed, 12 intentional API skips), lint, TypeScript, and diff checks pass. The affected iPhone still needs to confirm visible styling and Create Table interaction; the previously audited multiplayer convergence/latency work and owner game-night acceptance also remain outstanding.
 
 ## Next actions
 
-1. With explicit deployment approval, publish the validated Vinext/static-route candidate to the existing public Site without changing access, environment variables, or D1 schema.
-2. On the same iPhone, reload `/?gfc-debug=1`, confirm the intended styling appears and Create Table opens the form, then return the sanitized report only if the watchdog still appears.
+1. On the same iPhone, reload `https://green-felt-club-compatibility.jetbooster91.chatgpt.site/?gfc-debug=1&v=16`, confirm the intended styling appears, and press Create Table once.
+2. If the watchdog still appears, copy and return its sanitized report; otherwise confirm that the Create form opened.
 3. After phone confirmation, remove the temporary boot instrumentation in a separately reviewed cleanup; then repeat the multi-device convergence/action-latency exercise and run `docs/BETA_ACCEPTANCE.md` for final game-night acceptance.
 
 ## Resolved product decisions
@@ -43,6 +43,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-04: With explicit approval, pushed exact application commit `0f2e647cf99a752de3ad62895415d1dfda90c58d`, packaged the validated build, saved Sites version 16, and deployed it to the existing public Site without changing access, environment variables, or D1. An iPhone-user-agent production request returned HTTP 200 with static-cache hits and confirmed the corrected Vinext navigation-runtime stream entirely inside `<body>`, a real module bootstrap, no legacy stream globals, and nothing after `</html>`. Same-iPhone visual/interaction confirmation is next. This status update is a separate docs-only follow-up and is not part of deployed version 16.
 
 - 2026-08-03: Isolated the remaining public iPhone failure to the old Vinext bootstrap/stream shape rather than the Create flow or D1. The v15 response places React data scripts after `</html>` and uses a classic inline dynamic import; Cloudflare inserts an edge script before that trailing stream. Updated only Vinext to exact `1.0.0-beta.4`, split the landing page into a force-static server entry and existing client UI, removed the temporary early module importer, and retained query-gated diagnostics. The rebuilt Worker response uses the current navigation-runtime framing with all React data inside `<body>`, a real module entry, and a static-cache hit on repeat. Build, 63 tests, lint, TypeScript, and diff checks pass. This candidate is local only pending explicit deployment approval and same-iPhone verification.
 
