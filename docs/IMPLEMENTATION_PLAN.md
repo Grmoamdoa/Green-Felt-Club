@@ -37,6 +37,14 @@ Last updated: 2026-08-03
 - Terminal HTTP verification of `https://green-felt-club-compatibility.jetbooster91.chatgpt.site/?gfc-debug=1` with an iPhone Safari user agent returned HTTP 200. The deployed HTML contains `gfc-module-bootstrap` with `type="module"`, all new stage markers, and `_R_`; the module fallback and stage markers occur before `_R_`.
 - Next: the supervisor opens that URL on the affected iPhone, presses Create Table once, and sends the sanitized report or screenshot. After confirmation, remove or separately review the temporary fallback and diagnostics.
 
+## 2026-08-03 Safari bootstrap correction — local release candidate
+
+- The v15 phone screenshot and public response confirm the temporary module-context fallback did not restore hydration. The old Vinext 0.0.50 response starts a classic inline dynamic import while React data scripts are still streamed after `</html>`; Cloudflare inserts its edge script before that trailing data. This explains the production/iPhone-only behavior without implicating the Create API or D1.
+- Pin Vinext to `1.0.0-beta.4`, whose current App Router runtime replaces the classic inline import/legacy stream globals with a real module bootstrap and guarded navigation-runtime queue. Remove the temporary early-import fallback so it cannot race the streamed data.
+- Split the existing client homepage into `app/home-client.tsx` and a minimal `app/page.tsx` server wrapper with `dynamic = "force-static"`. No Create, lobby, gameplay, or API behavior changes; the landing document becomes a static-cache candidate.
+- Generated Worker verification shows a real module entry, all React data scripts before `</body>`, no legacy data after `</html>`, and `X-Vinext-Cache: HIT` on the second request. Build, 63-test suite (51 pass, 12 intentional API skips), lint, TypeScript, and diff checks pass.
+- Next: obtain explicit approval to deploy this exact candidate to the existing public Site, verify styling and Create interaction on the affected iPhone, then remove the temporary boot watchdog in a separate cleanup.
+
 ## Completed in this pass
 
 - Initialized the Sites-compatible Vinext application while preserving the planning package.

@@ -21,15 +21,13 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. The historical private release notes below cover Sites versions 4–7; the Create Table correction first shipped in version 12 from `96cc609f840654f207914775b857d79260d2e624`, and the current public Site is version 15 from application commit `d5c11cc5d5da76d18aad829b9c7ed8f53de26a19` (version 14 was the prior boot-diagnostic release). On 2026-08-01, production evidence isolated a Create Table client restoration race and pre-D1 validation rejection: a delayed saved-session response could overwrite explicit Create navigation, while the UI permitted a 25+ character table name that the server rejected as opaque `BAD_REQUEST`. The published correction preserves automatic restore only while the user remains on Start, accepts table names up to 48 characters while keeping host/player names at 24, returns field-specific errors, and makes create busy/retry/idempotent recovery behavior visible. Production API and browser smokes created the exact reported table and confirmed the restore guard. The supervisor’s same-phone local runs using both debug and LAN URLs also pass without reproducing the issue. Read-only hosted checks found no runtime exception or 5xx, while D1/schema behavior remains untested by the data-free probes. Real-device and game-night acceptance remain owner-dependent.
-
-New iPhone Safari evidence showed the public page rendering raw/default-styled HTML with an inert Create control, while read-only iPhone requests still received the HTML and all hashed CSS/JS assets with HTTP 200/correct MIME/cache-hit responses. This indicated a hosted boot-layer failure before React could attach the Create handler, not a proven D1/API failure. The inline boot watchdog and module-context fallback are now deployed publicly in Sites version 15 from application commit `d5c11cc5d5da76d18aad829b9c7ed8f53de26a19`; public access remains revision 4 and terminal HTTP verification confirms the fallback/stage markers precede `_R_`.
+Milestones 2–5 and the Milestone 6 automated gate are complete. The current public Site is version 15 from application commit `d5c11cc5d5da76d18aad829b9c7ed8f53de26a19` at access revision 4. The earlier Create restoration/validation correction remains verified, but version 15 still reproduces a distinct iPhone Safari boot failure before React attaches the Create handler. Public-response inspection found Vinext 0.0.50 emitting its classic inline bootstrap import before streamed React data that appears after `</html>`, with Cloudflare injecting an edge script between the document and that trailing stream. The local release candidate pins Vinext 1.0.0-beta.4, removes the temporary early-import fallback, makes `/` explicitly static, and preserves the interactive app as a client component. The rebuilt Worker response keeps all React data inside `<body>`, uses the current guarded module bootstrap, and serves the second request from the static cache. Build, 63 tests, lint, TypeScript, and diff checks pass. Deployment and same-iPhone confirmation remain pending; real-device multiplayer and game-night acceptance remain owner-dependent.
 
 ## Next actions
 
-1. Open the public Site with `?gfc-debug=1` on the same iPhone, press Create Table once, and return the sanitized boot report or a screenshot; use the new stage codes to distinguish module resolution, client evaluation, and hydration.
-2. After diagnosis, remove or separately review the temporary fallback and instrumentation.
-3. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
+1. With explicit approval, deploy the validated Vinext/static-route candidate without changing public access, environment variables, or D1 schema.
+2. Retest `/?gfc-debug=1` on the same iPhone; confirm styling and Create Table interaction, and return the sanitized report only if the watchdog remains.
+3. Remove the temporary boot diagnostics after confirmation, then complete `docs/BETA_ACCEPTANCE.md` and game-night acceptance.
 
 ## Resolved product decisions
 
@@ -45,6 +43,8 @@ New iPhone Safari evidence showed the public page rendering raw/default-styled H
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-03: Replaced the failed temporary bootstrap workaround with the upstream Vinext stream/bootstrap correction. The local candidate pins Vinext 1.0.0-beta.4, force-statically renders `/`, retains the existing client UI, and removes the early module importer. Generated Worker HTML now keeps React data inside `<body>` and uses the guarded module entry; repeat requests hit the static cache. Build, 63 tests, lint, TypeScript, and diff checks pass. No deployment or access change has been made.
 
 - 2026-08-03: With explicit approval, deployed application commit `d5c11cc5d5da76d18aad829b9c7ed8f53de26a19` as public Sites version 15 at unchanged access revision 4. Terminal HTTP verification returned 200 and found the module fallback and new stage markers before `_R_`. This status update is a separate docs-only follow-up and is not part of deployed version 15.
 

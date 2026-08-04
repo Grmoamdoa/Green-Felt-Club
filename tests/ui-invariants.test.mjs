@@ -19,14 +19,14 @@ test("the mobile shell declares edge-to-edge and safe-area-aware behavior", asyn
 });
 
 test("the real host dialog exposes accessible controls", async () => {
-  const page = await source("app/page.tsx");
+  const page = await source("app/home-client.tsx");
   assert.match(page, /aria-controls="canonical-host-controls-dialog"/);
   assert.match(page, /aria-haspopup="dialog"/);
   assert.match(page, /Physical seat \$\{seat\}/);
 });
 
 test("seat count is carried from creation into real host gameplay", async () => {
-  const page = await source("app/page.tsx");
+  const page = await source("app/home-client.tsx");
   assert.match(page, /onCreate=\{\(created\)/);
   assert.match(page, /seatCount=\{tableSeatCount\}/);
   assert.match(page, /seatCount=\{snapshot\.seatCount\}/);
@@ -34,14 +34,14 @@ test("seat count is carried from creation into real host gameplay", async () => 
 });
 
 test("release UI excludes prototype controls and developer state copy", async () => {
-  const [page, join, css] = await Promise.all([source("app/page.tsx"), source("app/join/[code]/JoinClient.tsx"), source("app/globals.css")]);
+  const [page, join, css] = await Promise.all([source("app/home-client.tsx"), source("app/join/[code]/JoinClient.tsx"), source("app/globals.css")]);
   assert.doesNotMatch(page, /DemoControls|LobbyPreviewControls|commitMockAction|Canonical state v|no speculative balances|Edit settings/);
   assert.doesNotMatch(join, /Live table · v/);
   assert.doesNotMatch(css, /\.prototype-toggle|\.demo-controls|\.lobby-preview/);
 });
 
 test("refresh restoration uses the canonical session snapshot without persisting secrets", async () => {
-  const [page, join] = await Promise.all([source("app/page.tsx"), source("app/join/[code]/JoinClient.tsx")]);
+  const [page, join] = await Promise.all([source("app/home-client.tsx"), source("app/join/[code]/JoinClient.tsx")]);
   assert.match(page, /localStorage\.setItem\("gfc_host_lobby", JSON\.stringify\(\{ tableId: created\.tableId, code: created\.code \}\)\)/);
   assert.match(page, /fetch\(`\/api\/tables\/\$\{encodeURIComponent\(metadata\.tableId\)\}\/state`/);
   assert.match(page, /setCanonicalHostSnapshot\(restored\)/);
@@ -53,7 +53,7 @@ test("refresh restoration uses the canonical session snapshot without persisting
 });
 
 test("create protects explicit navigation and mobile retry feedback", async () => {
-  const [page, flow] = await Promise.all([source("app/page.tsx"), source("app/create-flow.ts")]);
+  const [page, flow] = await Promise.all([source("app/home-client.tsx"), source("app/create-flow.ts")]);
   assert.match(page, /maxLength=\{48\}/);
   assert.match(page, /maxLength=\{24\}/);
   assert.match(page, /disabled=\{submitting\}/);
@@ -67,7 +67,7 @@ test("create protects explicit navigation and mobile retry feedback", async () =
 });
 
 test("canonical gameplay shows every player the live table and committed live pot", async () => {
-  const [page, join, css] = await Promise.all([source("app/page.tsx"), source("app/join/[code]/JoinClient.tsx"), source("app/globals.css")]);
+  const [page, join, css] = await Promise.all([source("app/home-client.tsx"), source("app/join/[code]/JoinClient.tsx"), source("app/globals.css")]);
   assert.match(join, /function PlayerTableMap/);
   assert.match(join, /projectTableSeats/);
   assert.match(join, /gameplay-screen gameplay-screen--player/);
@@ -94,7 +94,7 @@ test("the two-to-eight seat picker keeps four safe-width targets per narrow row"
 });
 
 test("showdown uses the concept-aligned pot-by-pot settlement sheet", async () => {
-  const [page, css] = await Promise.all([source("app/page.tsx"), source("app/globals.css")]);
+  const [page, css] = await Promise.all([source("app/home-client.tsx"), source("app/globals.css")]);
   assert.match(page, /function SettlementSheet/);
   assert.match(page, /role="tablist" aria-label="Main and side pots"/);
   assert.match(page, /className="settlement-tab settlement-tab--empty"/);

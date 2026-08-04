@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BOOT_DIAGNOSTIC_MARKER, BOOT_DIAGNOSTICS_QUERY, getBootDiagnosticScript, getModuleBootstrapScript, MODULE_BOOTSTRAP_MARKER } from "../app/boot-diagnostics.ts";
+import { BOOT_DIAGNOSTIC_MARKER, BOOT_DIAGNOSTICS_QUERY, getBootDiagnosticScript } from "../app/boot-diagnostics.ts";
 
 test("inline boot diagnostics are query-gated and bundle-independent", () => {
   const script = getBootDiagnosticScript();
@@ -30,33 +30,32 @@ test("inline boot diagnostics are query-gated and bundle-independent", () => {
   assert.doesNotMatch(script, /<\/script/i);
 });
 
-test("module bootstrap fallback uses the generated module entry and reports stages", () => {
-  const script = getModuleBootstrapScript();
-  assert.match(script, /link\[rel=modulepreload\]\[href\]/);
-  assert.match(script, /index-\[A-Za-z0-9_-\]\+\\\.js/);
-  assert.match(script, /entry-browser/);
-  assert.match(script, /import\(entry\.href\)/);
-  assert.match(script, /gfc-bootstrap-module-start/);
-  assert.match(script, /gfc-bootstrap-module-resolved/);
-  assert.match(script, /gfc-bootstrap-module-error/);
-  assert.doesNotMatch(script, /<\/script/i);
-});
-
 test("layout includes an inline no-JavaScript fallback and boot watchdog", async () => {
   const layout = await (await import("node:fs/promises")).readFile(new URL("../app/layout.tsx", import.meta.url), "utf8");
-  assert.equal(MODULE_BOOTSTRAP_MARKER, "gfc-module-bootstrap");
   assert.match(layout, /gfc-boot-diagnostics/);
-  assert.match(layout, /MODULE_BOOTSTRAP_MARKER/);
-  assert.match(layout, /type="module"/);
   assert.match(layout, /data-gfc-temporary/);
   assert.match(layout, /dangerouslySetInnerHTML/);
   assert.match(layout, /<noscript>/);
   assert.match(layout, /needs JavaScript/);
+  assert.doesNotMatch(layout, /gfc-module-bootstrap|getModuleBootstrapScript/);
+});
+
+test("the Safari-safe Vinext module bootstrap remains pinned", async () => {
+  const packageJson = JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const diagnostics = getBootDiagnosticScript();
+  assert.equal(packageJson.devDependencies.vinext, "1.0.0-beta.4");
+  assert.match(diagnostics, /script\[type="module"\]\[src\]\[id="_R_"\]/);
 });
 
 test("the hydrated app sends the boot-ready signal", async () => {
+  const client = await (await import("node:fs/promises")).readFile(new URL("../app/home-client.tsx", import.meta.url), "utf8");
+  assert.match(client, /gfc-app-ready/);
+  assert.match(client, /gfc-client-module-evaluated/);
+  assert.match(client, /gfc-hydration-committed/);
+});
+
+test("the public landing page is prerendered instead of streamed dynamically", async () => {
   const page = await (await import("node:fs/promises")).readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /gfc-app-ready/);
-  assert.match(page, /gfc-client-module-evaluated/);
-  assert.match(page, /gfc-hydration-committed/);
+  assert.match(page, /export const dynamic = "force-static"/);
+  assert.match(page, /<Home \/>/);
 });

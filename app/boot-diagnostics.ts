@@ -1,90 +1,5 @@
 export const BOOT_DIAGNOSTICS_QUERY = "gfc-debug";
 export const BOOT_DIAGNOSTIC_MARKER = "gfc-boot-diagnostics";
-export const MODULE_BOOTSTRAP_MARKER = "gfc-module-bootstrap";
-
-/**
- * React's RSC renderer currently emits its bootstrapScriptContent as a
- * classic inline script. Keep a module-context import beside it as a
- * temporary compatibility fallback for WebKit builds that fetch the
- * modulepreloads but do not execute that streamed classic script.
- *
- * The fallback selects the exact entry URL already present in the generated
- * modulepreload links. Importing that same URL uses the browser's ES module
- * cache, so the existing classic import and this fallback cannot evaluate the
- * entry module twice.
- */
-export function getModuleBootstrapScript() {
-  return String.raw`(function () {
-  "use strict";
-
-  var MAX_ATTEMPTS = 40;
-  var attempt = 0;
-  var started = false;
-
-  function safe(value, limit) {
-    return String(value == null ? "" : value)
-      .replace(/[\u0000-\u001f\u007f]/g, " ")
-      .replace(/https?:\/\/[^\s"'<>]+/gi, "[url]")
-      .replace(/\b(?:authorization|cookie|set-cookie|token|secret|password|csrf|recovery|idempotency[-_]?key|api[-_]?key)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
-      .replace(/\b[A-Fa-f0-9]{32,}\b/g, "[redacted]")
-      .slice(0, limit || 180);
-  }
-
-  function emit(name, detail) {
-    try { window.dispatchEvent(new CustomEvent(name, { detail: detail || {} })); } catch (_) {}
-  }
-
-  function assetLabel(value) {
-    var path = String(value || "").split("?")[0];
-    return safe(path.split("/").pop() || "unknown", 90);
-  }
-
-  function errorDetails(error) {
-    return {
-      errorName: safe(error && error.name || typeof error, 80),
-      errorMessage: safe(error && error.message || error || "module import rejected", 180)
-    };
-  }
-
-  function findEntry() {
-    var links = document.querySelectorAll("link[rel=modulepreload][href]");
-    for (var index = 0; index < links.length; index += 1) {
-      var rawHref = links[index].getAttribute("href") || "";
-      var label = assetLabel(rawHref);
-      var generatedEntry = /^index-[A-Za-z0-9_-]+\.js$/.test(label);
-      var devEntry = /(?:^|\/)entry-browser(?:[/?]|$)/.test(rawHref);
-      if (!generatedEntry && !devEntry) continue;
-      var href = rawHref;
-      try { href = new URL(rawHref, document.baseURI).href; } catch (_) {}
-      return { href: href, asset: label };
-    }
-    return null;
-  }
-
-  function tryStart() {
-    if (started) return;
-    var entry = findEntry();
-    if (!entry) {
-      attempt += 1;
-      if (attempt <= MAX_ATTEMPTS) {
-        window.setTimeout(tryStart, 50);
-      } else {
-        emit("gfc-bootstrap-module-error", { errorName: "entry-not-found", errorMessage: "No generated module entry link was found." });
-      }
-      return;
-    }
-    started = true;
-    emit("gfc-bootstrap-module-start", { asset: entry.asset });
-    import(entry.href).then(function () {
-      emit("gfc-bootstrap-module-resolved", { asset: entry.asset });
-    }, function (error) {
-      emit("gfc-bootstrap-module-error", Object.assign({ asset: entry.asset }, errorDetails(error)));
-    });
-  }
-
-  tryStart();
-})();`;
-}
 
 /**
  * This script intentionally stays self-contained. It is injected into the
@@ -157,15 +72,16 @@ export function getBootDiagnosticScript() {
   }
 
   function inspectBootstrapScript() {
-    var script = document.getElementById("_R_");
+    var script = document.getElementById("_R_") || document.querySelector('script[type="module"][src][id="_R_"]');
     if (!script) return;
     var type = script.getAttribute("type") || "classic";
     var textLength = (script.textContent || "").length;
+    var source = script.getAttribute("src") || "";
     var connected = Boolean(script.isConnected);
-    var state = type + "|" + textLength + "|" + connected;
+    var state = type + "|" + textLength + "|" + source + "|" + connected;
     if (state === bootstrapScriptState) return;
     bootstrapScriptState = state;
-    record("BOOTSTRAP-SCRIPT-OBSERVED", { type: type, inline: true, textLength: textLength, connected: connected });
+    record("BOOTSTRAP-SCRIPT-OBSERVED", { type: type, inline: !source, textLength: textLength, asset: source ? assetLabel(source) : "inline", connected: connected });
   }
 
   function watchBootstrapScript() {
