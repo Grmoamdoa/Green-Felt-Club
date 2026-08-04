@@ -182,6 +182,10 @@ export default function Home() {
   const navigate = (next: Screen) => { screenRef.current = next; setScreen(next); };
 
   useEffect(() => {
+    window.dispatchEvent(new Event("gfc-app-ready"));
+  }, []);
+
+  useEffect(() => {
     if (isCreateDiagnosticsEnabled()) {
       const activation = window.setTimeout(() => {
         setDiagnosticsEnabled(true);
