@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-07-28
+Last updated: 2026-07-29
 
 ## Intended state
 
@@ -21,12 +21,12 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 7 from commit `e570dc12be930703dc54189f8881809ac4707ca6` includes the Safari restoration, restored share-link/QR, and non-blocking notice fixes. Safari confirmed clipboard feedback clears automatically while Start Game remains unobstructed. Sites access is public at revision 4. A fresh signed-out check reached the homepage directly with HTTP 200 and received the expected 404 `TABLE_NOT_FOUND` for an unknown lookup, so testers do not need a ChatGPT account. The remaining M6 work is owner physical portrait-phone/game-night acceptance.
+Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 7 from commit `e570dc12be930703dc54189f8881809ac4707ca6` includes the Safari restoration, restored share-link/QR, and non-blocking notice fixes. Safari confirmed clipboard feedback clears automatically while Start Game remains unobstructed. Sites access is public at revision 4. A fresh signed-out check reached the homepage directly with HTTP 200 and received the expected 404 `TABLE_NOT_FOUND` for an unknown lookup, so testers do not need a ChatGPT account. The current local Showdown refinement adds a mobile-first settlement sheet that records each derived pot's winners before one final authoritative settlement; it previews resulting stacks with exact split/odd-counter handling but does not create client authority. The remaining M6 work is owner physical portrait-phone/game-night acceptance, including the Showdown path.
 
 ## Next actions
 
 1. Share the deployed join link with testers; public access is enabled and does not require ChatGPT sign-in.
-2. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
+2. The owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones, including multi-pot/split Showdown winner recording, total-stack preview, and the one final settlement action, then performs final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -78,3 +78,4 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. Sites version 
 - 2026-07-28: Fixed restored/recovered join-link reconstruction, clipboard error reporting, and blocking notices. Copy confirmations now auto-dismiss after three seconds, can be dismissed manually, and render above gameplay controls. Access remains owner-only pending an explicit owner decision.
 - 2026-07-28: Deployed the share/notice fix in private Sites version 7. Safari confirmed the restored QR and Copy Join Link control, correct clipboard success feedback, and automatic removal after three seconds without covering Start Game.
 - 2026-07-28: Enabled ongoing public testing at Sites access revision 4. After propagation, a fresh signed-out request reached the homepage with HTTP 200 and an unknown table lookup returned the expected 404 without a ChatGPT sign-in gate. Signed-in Safari remained healthy on the restored host lobby.
+- 2026-07-29: Replaced the compressed inline Showdown fieldset with a responsive code-native settlement sheet: derived-pot tabs, eligible full-width selectable rows, multi-winner splits, and final-stack previews. The local preview aggregates pending/local pot choices and deterministic unmatched returns using the engine's clockwise-from-dealer odd-counter allocation; replacing a pot choice replaces its preview rather than double-counting it. Canonical winner records now reconcile into local drafts without discarding unsaved selections for other pots. The Showdown layout reserves safe-area-aware top scroll space for its eyebrow/title beneath the fixed host control, while leaving the final settlement action unobscured. Per-pot actions explicitly record winners and only the distinct final action calls `confirm_settlement`. Build, lint, TypeScript, focused engine/UI/preview tests, and diff check pass. A deterministic 390×844 local Showdown split-preview review was captured under `review/artifacts/`; no deployment, push, PR, or commit was performed; physical-phone Showdown validation remains.

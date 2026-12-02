@@ -1,6 +1,6 @@
 # Green Felt Club Implementation Plan
 
-Last updated: 2026-07-28
+Last updated: 2026-07-29
 
 > The decision-complete execution contract for the compatibility gate and Milestones 2–4 is now maintained in `docs/MILESTONES_2_4_MASTER_PLAN.md`. It supersedes unresolved choices and illustrative contracts in older planning notes.
 
@@ -53,6 +53,8 @@ Last updated: 2026-07-28
 - The exact remaining acceptance work is maintained in `docs/BETA_ACCEPTANCE.md`; physical phone/game-night testing and owner approval cannot be automated.
 
 ## Next work
+
+- 2026-07-29: Implemented the approved code-native Showdown settlement sheet from concept 09. It presents derived pots as accessible steps, limits each full-width winner row to the pot's eligible players, supports split selection, and previews the final resulting stacks across all recorded/local selections and unmatched returns. Its preview mirrors the engine's clockwise-from-dealer odd-counter rule and replacement selection semantics. Server-recorded winners reconcile into their changed pot while preserving unsaved local choices for other pots. The fixed host trigger remains at the safe top edge while the settlement sheet scrolls below a matching top clearance inset, so neither the eyebrow nor heading is obscured and the final action remains clear. Per-pot controls explicitly record winners only; the distinct final control alone sends `confirm_settlement` to settle every pot. No physical cards were introduced. Local evidence: build, lint, TypeScript, engine/UI focused tests, diff check, and a deterministic 390×844 split-preview screenshot in `review/artifacts/` pass. Next: validate Showdown selection, tabs, scrolling, and final-settlement semantics on a physical portrait phone before any requested release work.
 
 - 2026-07-29: Reworked and published the non-host gameplay surface as Sites version 10 after annotated device screenshots exposed overflow and disconnected controls. Active-hand controls and between-hand top-up controls are mutually exclusive; the player screen scrolls instead of clipping; its table header is simplified; the four actions share one row; plaques are half-size on phone; and the table map is width-driven with a square aspect ratio, preventing vertical stretch when controls change. Build, lint, TypeScript, and focused UI checks pass. Next: repeat the annotated mobile path on a physical player phone.
 

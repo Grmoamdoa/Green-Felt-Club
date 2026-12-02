@@ -3,6 +3,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
+import { previewResultingStacks, previewSettlementAwards, reconcileWinnerSelections } from "./settlement";
 import { connectionStates, gameplayStates, getCanonicalMinTarget, getGameplayStateDetails, getLobbyStateDetails, getTableJoinUrl, lobbyStates, projectTableSeats } from "./table-state.mjs";
 
 type Screen = "start" | "create" | "hostLobby" | "playerLobby" | "gameplay";
@@ -173,6 +174,37 @@ function Header({ title, back }: { title: string; back: () => void }) {
       <span aria-hidden="true">♣</span>
     </header>
   );
+}
+
+function SettlementSheet({ hand, players, legal, onSave, onConfirm }: { hand: NonNullable<CanonicalSnapshot["hand"]>; players: CanonicalSnapshot["players"]; legal: Set<string>; onSave: (potId: string, winnerIds: string[]) => void; onConfirm: () => void }) {
+  const [activePotId, setActivePotId] = useState(hand.pots[0]?.id ?? "");
+  const [selections, setSelections] = useState<Record<string, string[]>>(hand.pendingWinners);
+  const [previousRecordedSelections, setPreviousRecordedSelections] = useState(hand.pendingWinners);
+  if (hand.pendingWinners !== previousRecordedSelections) {
+    setPreviousRecordedSelections(hand.pendingWinners);
+    setSelections((current) => reconcileWinnerSelections(current, hand.pendingWinners));
+  }
+  const activePot = hand.pots.find((pot) => pot.id === activePotId) ?? hand.pots[0];
+  const settlementPlayers = hand.players.map((player) => ({ id: player.id, seat: player.seat, stack: player.stack }));
+  const awards = previewSettlementAwards({ pots: hand.pots, players: settlementPlayers, dealerSeat: hand.dealerSeat, winnerSelections: selections, unmatchedReturns: hand.unmatchedReturns });
+  const resultingStacks = previewResultingStacks(settlementPlayers, awards);
+  if (!activePot) return null;
+  const selected = selections[activePot.id] ?? [];
+  const toggleWinner = (playerId: string) => setSelections((current) => ({ ...current, [activePot.id]: current[activePot.id]?.includes(playerId) ? current[activePot.id].filter((id) => id !== playerId) : [...(current[activePot.id] ?? []), playerId] }));
+  const selectedPlayers = selected.map((id) => players.find((player) => player.playerId === id)).filter(Boolean);
+  return <Frame className="settlement-sheet" aria-labelledby="settlement-title">
+    <div className="settlement-sheet__header"><span className="eyebrow">Host settlement</span><h3 id="settlement-title">Showdown</h3><p>Record winners for each pot. Counters do not move until final settlement.</p></div>
+    <div className="settlement-tabs" role="tablist" aria-label="Derived pots">
+      {hand.pots.map((pot, index) => <button key={pot.id} type="button" role="tab" aria-selected={pot.id === activePot.id} aria-controls={`settlement-pot-${pot.id}`} className={`settlement-tab ${pot.id === activePot.id ? "is-active" : ""} ${hand.pendingWinners[pot.id] ? "is-saved" : ""}`} onClick={() => setActivePotId(pot.id)}><span>Pot {index + 1}</span><strong>{formatStack(pot.amount)}</strong></button>)}
+    </div>
+    <section id={`settlement-pot-${activePot.id}`} className="settlement-pot" role="tabpanel" aria-label={`${activePot.id} winner selection`}>
+      <div className="settlement-pot__title"><span className="eyebrow">{activePot.id.replace("-", " ")}</span><strong>{formatStack(activePot.amount)}</strong><small>{activePot.eligiblePlayerIds.length} eligible player{activePot.eligiblePlayerIds.length === 1 ? "" : "s"}</small></div>
+      <fieldset className="winner-list"><legend>Select winner{activePot.eligiblePlayerIds.length > 1 ? "s" : ""}</legend>{activePot.eligiblePlayerIds.map((id) => { const player = players.find((item) => item.playerId === id); const isSelected = selected.includes(id); const currentStack = hand.players.find((item) => item.id === id)?.stack ?? player?.stack ?? 0; return <button key={id} type="button" className={`winner-row ${isSelected ? "is-selected" : ""}`} aria-pressed={isSelected} onClick={() => toggleWinner(id)}><span className="winner-row__mark" aria-hidden="true">{isSelected ? "✓" : ""}</span><span className="winner-row__name">{player?.name ?? id}</span><span className="winner-row__stack"><small>{isSelected ? "Resulting stack" : "Current stack"}</small><strong>{formatStack(isSelected ? resultingStacks[id] : currentStack)}</strong></span></button>; })}</fieldset>
+      {selectedPlayers.length > 0 && <div className="settlement-preview" aria-live="polite"><span className="eyebrow">Preview after settlement</span><div>{selectedPlayers.map((player) => <strong key={player!.playerId}>{player!.name} <b>{formatStack(resultingStacks[player!.playerId])}</b></strong>)}</div><small>Includes selected pots, unmatched returns, and clockwise odd counters.</small></div>}
+      <button className="button button--gold button--full" disabled={!selected.length || !legal.has("select_pot_winners")} onClick={() => onSave(activePot.id, selected)}>Record {activePot.id.replace("-", " ")} winners</button>
+    </section>
+    <div className="settlement-confirm"><span>{hand.pots.every((pot) => hand.pendingWinners[pot.id]) ? "All winner selections recorded. This next action awards every pot." : "Record a winner selection for every pot before settlement"}</span><button className="button button--primary button--full" disabled={!legal.has("confirm_settlement")} onClick={onConfirm}>Settle all recorded pots</button></div>
+  </Frame>;
 }
 
 export default function Home() {
@@ -425,7 +457,7 @@ export default function Home() {
 }
 
 function CanonicalGameplay({ snapshot, onCommand, onBack, notice, setNotice }: { snapshot: CanonicalSnapshot; onCommand: (type: string, args?: Record<string, unknown>) => Promise<CanonicalSnapshot | undefined>; onBack: () => void; notice: string; setNotice: (notice: string) => void }) {
-  const [amount, setAmount] = useState(""); const [winnerSelections, setWinnerSelections] = useState<Record<string, string[]>>(snapshot.hand?.pendingWinners ?? {}); const [adminOpen, setAdminOpen] = useState(false);
+  const [amount, setAmount] = useState(""); const [adminOpen, setAdminOpen] = useState(false);
   const manageable = snapshot.players.filter((player) => ["active", "sitting_out"].includes(player.status));
   const [managedPlayerId, setManagedPlayerId] = useState(manageable.find((player) => player.role !== "host")?.playerId ?? manageable[0]?.playerId ?? "");
   const managedPlayer = manageable.find((player) => player.playerId === managedPlayerId);
@@ -436,9 +468,8 @@ function CanonicalGameplay({ snapshot, onCommand, onBack, notice, setNotice }: {
   const hand = snapshot.hand; const viewer = hand?.players.find((player) => player.id === snapshot.viewer.playerId); const actingPlayer = hand?.players.find((player) => player.seat === hand.actionSeat); const legalActions = snapshot.legalActions ?? []; const legal = new Set(legalActions); const potTotal = hand ? hand.street === "showdown" ? hand.pots.reduce((total, pot) => total + pot.amount, 0) : hand.players.reduce((total, player) => total + player.handCommitment, 0) : 0; const owed = viewer && hand ? Math.max(0, hand.currentBet - viewer.streetCommitment) : 0; const actingOwed = actingPlayer && hand ? Math.max(0, hand.currentBet - actingPlayer.streetCommitment) : 0; const maxTarget = viewer ? viewer.streetCommitment + viewer.stack : 0; const minTarget = getCanonicalMinTarget(hand, legalActions, snapshot.settings.bigBlind);
   const run = (type: string, args: Record<string, unknown> = {}) => void onCommand(type, args).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "That action is no longer current."));
   const confirmRun = (type: string, label: string, args: Record<string, unknown> = {}) => { if (window.confirm(label)) run(type, { ...args, confirmed: true }); };
-  const toggleWinner = (potId: string, playerId: string) => setWinnerSelections((current) => ({ ...current, [potId]: current[potId]?.includes(playerId) ? current[potId].filter((id) => id !== playerId) : [...(current[potId] ?? []), playerId] }));
   const playerView = snapshot.players.filter((player) => player.status === "active" && player.seat !== null).map((player) => ({ name: player.name, seat: player.seat as number, local: player.playerId === snapshot.viewer.playerId, host: player.role === "host", stack: player.stack, dealer: hand?.dealerSeat === player.seat, state: hand?.players.find((item) => item.id === player.playerId)?.folded ? "folded" as const : hand?.actionSeat === player.seat ? "acting" as const : undefined }));
-  return <main className="app-shell gameplay-screen">
+  return <main className={`app-shell gameplay-screen ${hand?.street === "showdown" ? "gameplay-screen--showdown" : ""}`}>
     <Header title={snapshot.name} back={onBack} />
     <div className="game-meta"><span className="dealer-mini">D</span><span>{hand ? `${hand.street} · v${snapshot.version}` : `Lobby · v${snapshot.version}`}</span><span aria-label="Canonical server state">●</span></div>
     <SeatMap players={playerView} mode="game" seatCount={snapshot.seatCount} pot={potTotal} blindText={`Blinds ${snapshot.settings.smallBlind} / ${snapshot.settings.bigBlind}`} />
@@ -448,7 +479,7 @@ function CanonicalGameplay({ snapshot, onCommand, onBack, notice, setNotice }: {
     </div>
     <div className="two-up"><label className="field-label" htmlFor="canonical-amount">Amount <input id="canonical-amount" type="number" min={minTarget} max={maxTarget} value={amount} onChange={(event) => setAmount(event.target.value)} disabled={!legal.has("bet_to") && !legal.has("raise_to")} /></label><button className="button button--primary" disabled={(!legal.has("bet_to") && !legal.has("raise_to")) || !Number.isSafeInteger(Number(amount)) || Number(amount) < minTarget || Number(amount) > maxTarget} onClick={() => run(legal.has("raise_to") ? "raise_to" : "bet_to", { amount: Number(amount) })}>{legal.has("raise_to") ? "Raise to" : "Bet to"}</button></div>
     <div className="two-up">{legal.has("start_hand") && <button className="button button--primary" onClick={() => run("start_hand")}>Start hand</button>}{legal.has("confirm_flop") && <button className="button button--primary" onClick={() => run("confirm_flop")}>Confirm flop</button>}{legal.has("confirm_turn") && <button className="button button--primary" onClick={() => run("confirm_turn")}>Confirm turn</button>}{legal.has("confirm_river") && <button className="button button--primary" onClick={() => run("confirm_river")}>Confirm river</button>}{legal.has("host_resolve_actor") && <button className="button button--burgundy" onClick={() => run("host_resolve_actor", { resolution: actingOwed ? "fold" : "check" })}>{actingOwed ? "Resolve fold" : "Resolve check"}</button>}</div>
-    {hand?.street === "showdown" && <Frame className="waiting-card"><h3>Showdown</h3>{hand.pots.map((pot) => <fieldset key={pot.id}><legend>{pot.id} · {pot.amount}</legend>{pot.eligiblePlayerIds.map((id) => <label key={id}><input type="checkbox" checked={winnerSelections[pot.id]?.includes(id) ?? false} onChange={() => toggleWinner(pot.id, id)} />{snapshot.players.find((player) => player.playerId === id)?.name ?? id}</label>)}<button className="button button--small" disabled={!winnerSelections[pot.id]?.length} onClick={() => run("select_pot_winners", { potId: pot.id, winnerIds: winnerSelections[pot.id] })}>Select winners</button></fieldset>)}{legal.has("confirm_settlement") && <button className="button button--primary button--full" onClick={() => run("confirm_settlement")}>Confirm settlement</button>}</Frame>}
+    {hand?.street === "showdown" && <SettlementSheet hand={hand} players={snapshot.players} legal={legal} onSave={(potId, winnerIds) => run("select_pot_winners", { potId, winnerIds })} onConfirm={() => run("confirm_settlement")} />}
     {snapshot.summary && <Frame className="waiting-card"><span className="eyebrow">Final counter summary</span><h3>Game complete</h3><ul>{snapshot.summary.players.map((player) => <li key={player.playerId}>{player.name}: {player.stack.toLocaleString("en-CA")}</li>)}</ul></Frame>}
     {snapshot.viewer.role === "host" && snapshot.status !== "ended" && <button id="canonical-host-controls-trigger" className="host-control-trigger canonical-host-control-trigger" onClick={() => setAdminOpen(true)} aria-label="Open canonical host controls" aria-controls="canonical-host-controls-dialog" aria-haspopup="dialog">☷</button>}
     {adminOpen && <Modal close={() => setAdminOpen(false)} id="canonical-host-controls-dialog" labelId="canonical-host-controls-title"><Frame className="host-controls"><div className="panel-header"><div><span className="role-badge">Host</span><h2 id="canonical-host-controls-title">Table controls</h2></div><button className="icon-button" onClick={() => setAdminOpen(false)} aria-label="Close host controls">×</button></div>

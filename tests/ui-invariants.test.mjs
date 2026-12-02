@@ -74,3 +74,21 @@ test("the two-to-eight seat picker keeps four safe-width targets per narrow row"
   assert.match(css, /\.seat-picker--range button \{ min-width:44px;/);
   assert.doesNotMatch(css, /\.seat-picker--range \{ grid-template-columns:repeat\(7,/);
 });
+
+test("showdown records each pot before one distinct final settlement action", async () => {
+  const [page, css] = await Promise.all([source("app/page.tsx"), source("app/globals.css")]);
+  assert.match(page, /function SettlementSheet/);
+  assert.match(page, /role="tablist" aria-label="Derived pots"/);
+  assert.match(page, /Record \{activePot\.id\.replace\("-", " "\)\} winners/);
+  assert.match(page, /Counters do not move until final settlement/);
+  assert.match(page, /Settle all recorded pots/);
+  assert.match(page, /run\("select_pot_winners", \{ potId, winnerIds \}\)/);
+  assert.match(page, /onConfirm=\{\(\) => run\("confirm_settlement"\)\}/);
+  assert.match(page, /reconcileWinnerSelections\(current, hand\.pendingWinners\)/);
+  assert.doesNotMatch(page, /<SettlementSheet key=\{snapshot\.version\}/);
+  assert.doesNotMatch(page, /<input type="checkbox" checked=\{winnerSelections/);
+  assert.match(css, /\.gameplay-screen--showdown[^}]*overflow-y:auto/);
+  assert.doesNotMatch(css, /\.gameplay-screen--showdown \.canonical-host-control-trigger/);
+  assert.match(css, /\.settlement-sheet \{ display:grid; gap:14px; padding:15px; scroll-margin-top:calc\(72px \+ env\(safe-area-inset-top\)\); \}/);
+  assert.match(css, /\.winner-row \{ display:grid; grid-template-columns:44px minmax\(0, 1fr\) auto;/);
+});
