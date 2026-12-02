@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { secureCookieAttribute } from "./cookie-policy";
 
 export type Role = "host" | "player";
 export type TableRow = Record<string, unknown> & { table_id: string; state_version: number; status: string };
@@ -40,8 +41,8 @@ export function tableCookie(tableId: string) { return `gfc_session_${tableId}`; 
 export function cookie(request: Request, name: string) {
   return (request.headers.get("cookie") ?? "").split(";").map((v) => v.trim()).find((v) => v.startsWith(`${name}=`))?.slice(name.length + 1) ?? null;
 }
-export function setCookie(tableId: string, token: string) { return `${tableCookie(tableId)}=${token}; Path=/api/tables/${tableId}; Max-Age=604800; Secure; HttpOnly; SameSite=Lax`; }
-export function clearCookie(tableId: string) { return `${tableCookie(tableId)}=; Path=/api/tables/${tableId}; Max-Age=0; Secure; HttpOnly; SameSite=Lax`; }
+export function setCookie(request: Request, tableId: string, token: string) { return `${tableCookie(tableId)}=${token}; Path=/api/tables/${tableId}; Max-Age=604800${secureCookieAttribute(request.url)}; HttpOnly; SameSite=Lax`; }
+export function clearCookie(request: Request, tableId: string) { return `${tableCookie(tableId)}=; Path=/api/tables/${tableId}; Max-Age=0${secureCookieAttribute(request.url)}; HttpOnly; SameSite=Lax`; }
 export function createCode() { const bytes = new Uint8Array(4); crypto.getRandomValues(bytes); return Array.from(bytes, (value) => alphabet[value % alphabet.length]).join(""); }
 export function sameOrigin(request: Request) { const origin = request.headers.get("origin"); return Boolean(origin) && origin === new URL(request.url).origin; }
 export async function authenticate(request: Request, tableId: string) {

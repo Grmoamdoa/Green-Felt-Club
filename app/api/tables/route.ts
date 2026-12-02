@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const existing = await d1.prepare("SELECT request_hash, table_id, session_id, token_ciphertext, recovery_ciphertext, response_json FROM create_idempotency_records WHERE idempotency_key=? AND expires_at > ?").bind(key, now()).first<any>();
     if (existing) {
       if (existing.request_hash !== requestHash) return json({ ok: false, code: "DUPLICATE_KEY_MISMATCH", message: "Idempotency key was reused" }, { status: 409 });
-      const response = JSON.parse(existing.response_json); response.replayed = true; response.recoveryCapability = await unseal(existing.recovery_ciphertext); return json(response, { status: 201, headers: { "Set-Cookie": setCookie(existing.table_id, await unseal(existing.token_ciphertext)) } });
+      const response = JSON.parse(existing.response_json); response.replayed = true; response.recoveryCapability = await unseal(existing.recovery_ciphertext); return json(response, { status: 201, headers: { "Set-Cookie": setCookie(request, existing.table_id, await unseal(existing.token_ciphertext)) } });
     }
     for (let attempt = 0; attempt < 5; attempt++) {
       const tableId = id(); const playerId = hostMode === "observer" ? null : id(); const sessionId = id(); const token = randomToken(); const csrf = randomToken(); const recovery = randomToken(); const created = now(); const expires = addHours(24); const code = createCode(); const base = { hand: null, legalActions: [] };
@@ -30,10 +30,10 @@ export async function POST(request: Request) {
       if (playerId) statements.push(d1.prepare("INSERT INTO players(player_id, table_id, seat_number, display_name, normalized_name, role, status, stack, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(playerId, tableId, 1, hostName.name, hostName.normalized, "host", "active", startingStack, created, created));
       statements.push(d1.prepare("INSERT INTO sessions(session_id, table_id, player_id, role, token_hash, csrf_hash, csrf_ciphertext, created_at, last_seen_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(sessionId, tableId, playerId, "host", await hash(token), await hash(csrf), await seal(csrf), created, created));
       statements.push(d1.prepare("INSERT INTO create_idempotency_records(idempotency_key,request_hash,table_id,session_id,token_ciphertext,recovery_ciphertext,response_json,expires_at) VALUES(?,?,?,?,?,?,?,?)").bind(key, requestHash, tableId, sessionId, await seal(token), await seal(recovery), JSON.stringify(response), expires));
-      try { await d1.batch(statements); return json({ ...response, recoveryCapability: recovery }, { status: 201, headers: { "Set-Cookie": setCookie(tableId, token) } }); } catch (error) {
+      try { await d1.batch(statements); return json({ ...response, recoveryCapability: recovery }, { status: 201, headers: { "Set-Cookie": setCookie(request, tableId, token) } }); } catch (error) {
         if (String(error).includes("UNIQUE constraint failed: tables.code")) continue;
         const raced = await d1.prepare("SELECT request_hash, table_id, token_ciphertext, recovery_ciphertext, response_json FROM create_idempotency_records WHERE idempotency_key=?").bind(key).first<any>();
-        if (raced) { if (raced.request_hash !== requestHash) return json({ ok: false, code: "DUPLICATE_KEY_MISMATCH", message: "Idempotency key was reused" }, { status: 409 }); const replay = JSON.parse(raced.response_json); replay.replayed = true; replay.recoveryCapability = await unseal(raced.recovery_ciphertext); return json(replay, { status: 201, headers: { "Set-Cookie": setCookie(raced.table_id, await unseal(raced.token_ciphertext)) } }); }
+        if (raced) { if (raced.request_hash !== requestHash) return json({ ok: false, code: "DUPLICATE_KEY_MISMATCH", message: "Idempotency key was reused" }, { status: 409 }); const replay = JSON.parse(raced.response_json); replay.replayed = true; replay.recoveryCapability = await unseal(raced.recovery_ciphertext); return json(replay, { status: 201, headers: { "Set-Cookie": setCookie(request, raced.table_id, await unseal(raced.token_ciphertext)) } }); }
         throw error;
       }
     }

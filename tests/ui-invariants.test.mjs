@@ -66,6 +66,16 @@ test("create protects explicit navigation and mobile retry feedback", async () =
   assert.match(flow, /CreateSubmissionCoordinator/);
 });
 
+test("copy actions tolerate browsers without the async Clipboard API", async () => {
+  const [page, clipboard] = await Promise.all([source("app/home-client.tsx"), source("app/clipboard.ts")]);
+  assert.match(page, /copyText\(joinUrl\)/);
+  assert.match(page, /copyText\(recoveryCapability\)/);
+  assert.doesNotMatch(page, /navigator\.clipboard\.writeText/);
+  assert.match(clipboard, /navigator\.clipboard\?\.writeText/);
+  assert.match(clipboard, /document\.execCommand\("copy"\)/);
+  assert.match(clipboard, /finally \{/);
+});
+
 test("canonical gameplay shows every player the live table and committed live pot", async () => {
   const [wrapper, page, joinPage, join, css] = await Promise.all([source("app/page.tsx"), source("app/home-client.tsx"), source("app/join/[code]/page.tsx"), source("app/join/[code]/JoinClient.tsx"), source("app/globals.css")]);
   assert.match(wrapper, /export const dynamic = "force-static"/);

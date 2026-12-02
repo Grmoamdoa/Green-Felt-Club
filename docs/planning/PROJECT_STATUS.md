@@ -21,13 +21,14 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. The current public Site is version 18 from application commit `701e0812d330806864505d158a652cab3b434c49` at unchanged access revision 4. It retains the Safari-safe Vinext pin and force-static route and adds the measured player decision dock plus browser UUID compatibility. The audited latency fast path is now forward-ported locally on `codex/forward-port-latency`: weak ETags, start-to-start polling, and batched D1 reads preserve the current UI and security/CAS boundaries. Build, lint, TypeScript, 65 tests, and fresh-D1 Milestone 2/4/5/6 gates pass. The latency integration is not deployed; production percentiles, physical-phone review, and game-night acceptance remain.
+Milestones 2–5 and the Milestone 6 automated gate are complete. The current public Site is version 18 from application commit `701e0812d330806864505d158a652cab3b434c49` at unchanged access revision 4. It retains the Safari-safe Vinext pin and force-static route and adds the measured player decision dock plus browser UUID compatibility. The audited latency fast path is now forward-ported locally on `codex/forward-port-latency`: weak ETags, start-to-start polling, and batched D1 reads preserve the current UI and security/CAS boundaries. The local preview also includes a Safari-safe clipboard fallback and request-protocol-aware session cookies, making plain-HTTP LAN testing usable without weakening HTTPS production cookies. A real LAN create/join/authenticated-refresh/Start Game probe passes with both players. Build, lint, TypeScript, 68 tests, and fresh-D1 Milestone 2/4/5/6 gates pass. The latency integration is not deployed; physical-phone retesting, production percentiles, dock review, and game-night acceptance remain.
 
 ## Next actions
 
-1. Review and explicitly approve publication of `codex/forward-port-latency`.
-2. Compare production percentiles and repeat physical-phone multi-device convergence/action-latency checks after publication.
-3. Complete `docs/BETA_ACCEPTANCE.md` and final game-night acceptance.
+1. Create a fresh physical-phone table and retest both copy actions, second-device join, host seat refresh, and Start Game on the local LAN preview.
+2. Review and explicitly approve publication of `codex/forward-port-latency`.
+3. Compare production percentiles and repeat physical-phone multi-device convergence/action-latency checks after publication.
+4. Complete `docs/BETA_ACCEPTANCE.md` and final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -43,6 +44,10 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The current pu
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-04: LAN create and join returned `201`, but all subsequent state and command requests returned `401` because Safari rejected session cookies unconditionally marked `Secure` on the HTTP preview. The shared cookie policy now omits `Secure` only for HTTP requests while retaining it on HTTPS. A policy regression and real create→host state→join→player state→host refresh→Start Game probe pass, ending in `playing` with both players. The change remains local pending a fresh-table phone retest; nothing was deployed.
+
+- 2026-08-04: Physical-phone Safari testing of the local plain-HTTP LAN preview exposed an unhandled exception because `navigator.clipboard` was unavailable. Both lobby copy actions now use a shared helper that falls back synchronously to a temporary textarea and `execCommand("copy")`, preserving Safari's click gesture. Build, lint, TypeScript, and all 67 tests pass, including behavioral fallback coverage. The change remains local pending phone retest; nothing was deployed.
 
 - 2026-08-04: Forward-ported the latency fast path onto current version-18 source. Weak conditional validators now return `304`, polling uses start-to-start cadence, and independent D1 authentication/snapshot/command reads are batched while preserving security and CAS boundaries. Build, lint, TypeScript, 65 tests, and fresh-D1 Milestone 2/4/5/6 gates pass, including six clients completing 50 convergent hands. No deployment or external configuration changed; production measurement awaits explicit publication approval.
 

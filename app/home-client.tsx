@@ -3,6 +3,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserUuid } from "./browser-uuid";
+import { copyText } from "./clipboard";
 import { canApplyHostRestore, CreateSubmissionCoordinator, formatCreateError, submitCreateTable, validateCreateTable, type CreateTableInput, type Screen } from "./create-flow";
 import { remainingPollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
 import { previewResultingStacks, previewSettlementAwards, settlementPotLabel } from "./settlement";
@@ -302,9 +303,9 @@ export default function Home() {
           <Frame className="share-card">
             <div><span className="eyebrow">Table code</span><strong className="table-code">{tableCode}</strong><small>Join link expires with this table</small></div>
             {joinUrl && <QRCodeSVG value={joinUrl} size={82} bgColor="#f7ead0" fgColor="#063326" level="M" includeMargin aria-label={`QR code for ${tableName} table`} />}
-            <button className="button button--small" disabled={!joinUrl} onClick={() => { void navigator.clipboard.writeText(joinUrl).then(() => showTransientNotice("Join link copied.")).catch(() => setNotice("Unable to copy the join link. Try again from a secure browser tab.")); }}>Copy join link</button>
+            <button className="button button--small" disabled={!joinUrl} onClick={() => { void copyText(joinUrl).then((copied) => copied ? showTransientNotice("Join link copied.") : setNotice("Unable to copy the join link.")); }}>Copy join link</button>
           </Frame>
-          {recoveryCapability && <Frame className="waiting-card"><span className="eyebrow">Private host recovery key · shown once</span><p className="recovery-key">{recoveryCapability}</p><button className="button button--small" onClick={() => { void navigator.clipboard.writeText(recoveryCapability).then(() => showTransientNotice("Recovery key copied. Store it privately.")).catch(() => setNotice("Unable to copy the recovery key.")); }}>Copy recovery key</button></Frame>}
+          {recoveryCapability && <Frame className="waiting-card"><span className="eyebrow">Private host recovery key · shown once</span><p className="recovery-key">{recoveryCapability}</p><button className="button button--small" onClick={() => { void copyText(recoveryCapability).then((copied) => copied ? showTransientNotice("Recovery key copied. Store it privately.") : setNotice("Unable to copy the recovery key.")); }}>Copy recovery key</button></Frame>}
           <SeatMap players={hostLobbyPlayers} mode="lobby" seatCount={tableSeatCount} compact />
           <p className="map-caption"><strong>{hostJoinedCount} of {tableSeatCount} joined</strong> · Host anchored at six o&apos;clock</p>
           <button className="button button--secondary button--full" onClick={() => { const type = canonicalHostSnapshot?.status === "lobby_locked" ? "unlock_lobby" : "lock_lobby"; void sendCanonicalCommand(type).then(() => setNotice(type === "lock_lobby" ? "Lobby locked." : "Lobby unlocked.")).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Unable to change lobby state.")); }}>{canonicalHostSnapshot?.status === "lobby_locked" ? "Unlock table" : "Lock table"}</button>

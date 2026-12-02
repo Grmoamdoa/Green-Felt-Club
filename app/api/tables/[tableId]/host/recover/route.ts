@@ -44,7 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tab
     const current = await d1.prepare("SELECT * FROM tables WHERE table_id=?").bind(tableId).first<any>();
     const session = { session_id: sessionId, table_id: tableId, player_id: player?.player_id ?? null, role: "host" as const, csrf_hash: await hash(csrf), csrf_ciphertext: "", csrf_token: csrf };
     console.log(JSON.stringify({ component: "gfc-command", event: "host_recovered", tableId, resultingVersion: nextVersion }));
-    return json({ ok: true, recoveryCapability: recovery, snapshot: await snapshot(current, session) }, { status: 200, headers: { "Set-Cookie": setCookie(tableId, token) } });
+    return json({ ok: true, recoveryCapability: recovery, snapshot: await snapshot(current, session) }, { status: 200, headers: { "Set-Cookie": setCookie(request, tableId, token) } });
   } catch (error) {
     return json({ ok: false, code: "INVALID_TRANSITION", message: error instanceof Error ? error.message : "Recovery failed" }, { status: 400 });
   }
