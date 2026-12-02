@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-08-01
+Last updated: 2026-08-04
 
 ## Intended state
 
@@ -16,18 +16,19 @@ A deployed ChatGPT Site that lets 2-8 people at the same physical poker table re
 - Defined host/player lobby and table-join concepts.
 - Defined a role-aware host-control overlay.
 - Generated six approved concept snapshots.
-- Preserved six exploratory concepts for design provenance.
+- Preserved the original six exploratory concepts and added six focused gameplay/settlement explorations for design provenance.
 - Documented screen states, transitions, technical architecture, poker logic, testing, and delivery phases.
 
 ## Current status
 
-Milestones 2–5 and the Milestone 6 automated gate are complete. The Create Table correction first shipped in Sites version 12 from commit `96cc609f840654f207914775b857d79260d2e624`; the current public release is version 13 from release-record commit `093a3641045f1cb1d9de102e0c4af4087e5d9516` at access revision 4. The reported no-op had two confirmed causes: a delayed saved-host restoration could overwrite explicit Create navigation, and `A Bachelor's Last Poker Night` crossed a hidden 24-character table-name limit and was rejected before D1 with literal `BAD_REQUEST`. Production now guards late restoration, shows busy/error/retry state with same-key idempotency, accepts table names up to 48 characters, and preserves 24-character host/player limits. A production browser smoke created the exact reported 3-seat table, observed the busy state and correct host lobby, found no console errors, and confirmed the delayed restore no longer replaces Create. The previously audited multiplayer convergence/latency work and owner physical portrait-phone/game-night acceptance remain outstanding.
+Milestones 2–5 and the Milestone 6 automated gate are complete. The Create Table correction first shipped in Sites version 12 from commit `96cc609f840654f207914775b857d79260d2e624`; the current public release is version 13 from release-record commit `093a3641045f1cb1d9de102e0c4af4087e5d9516` at access revision 4. A local, unreleased player-gameplay correction now removes the nested join/gameplay shells that caused the reported top-corner collision and replaces the disconnected controls with the preferred Concept 10 decision dock: Fold/Check/amount-aware Call, a directly editable numeric wager field with optional ± adjustments, exact Bet/Raise target copy, and a separated All In action. Revised Concept 12 is documented as dock-only authority with branding excluded. Its machine-readable measurement contract verifies the exact production component at 390×844 within 1.1px for every non-exempt dimension, with zero overflow and direct/stepped amount entry proven; the final audit also verified 360×844 and 320×844 reflow with zero overflow, legal-action disabled states, and blank-to-retyped numeric entry. A follow-up lifecycle audit now clamps stale wager values when bounds or wager legality changes while preserving temporary typing during stable contexts. Browser idempotency-key generation now uses a secure UUID v4 compatibility helper that prefers native `randomUUID` and falls back to `getRandomValues`; the server Worker UUID utility remains deliberately runtime-native. The temporary verification route is removed. Full regression and release approval remain outstanding alongside the previously audited multiplayer convergence/latency work.
 
 ## Next actions
 
-1. Repeat the Create Table smoke on a physical phone over cellular data, including an interrupted request and same-key retry.
-2. Implement and regression-test the narrow latency fast path: weak ETag matching, batched D1 reads with unchanged security/CAS semantics, and start-to-start poll scheduling.
-3. Repeat the multi-device convergence and action-latency exercise against the corrected build; after that, the owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
+1. Review the redesigned player controls in a real authenticated hand on a 390×844-class physical phone, including Check, Call, minimum raise, pot raise, maximum-stack clamping, All In, and browser-chrome clearance; approve or revise before publishing. Local browser audit is complete; physical-phone review remains open.
+2. Repeat the Create Table smoke on a physical phone over cellular data, including an interrupted request and same-key retry.
+3. Implement and regression-test the narrow latency fast path: weak ETag matching, batched D1 reads with unchanged security/CAS semantics, and start-to-start poll scheduling.
+4. Repeat the multi-device convergence and action-latency exercise against the corrected build; after that, the owner runs `docs/BETA_ACCEPTANCE.md` on real portrait phones and performs final game-night acceptance.
 
 ## Resolved product decisions
 
@@ -43,6 +44,8 @@ Milestones 2–5 and the Milestone 6 automated gate are complete. The Create Tab
 - Preserve the current code-native type treatment pending later physical-device/licensing review.
 
 ## Change log
+
+- 2026-08-04: Corrected the player gameplay shell and redesigned its action controls from annotated physical-phone screenshots. The authenticated `JoinClient` now owns the gameplay shell instead of mounting a second `.app-shell` inside the branded join shell, eliminating the colliding rounded top borders and removing stale join branding after authentication. After review selected Concept 10 over the preset-heavy Concept 11, the dock keeps Fold, Check, and amount-aware Call together; provides a directly editable numeric wager field with optional ± fine adjustment; keeps the exact wager target on the primary button; and demotes All In to a separate deliberate control. Revised Concept 12 removes the duplicate `YOUR TURN`/`X TO CALL` strip and visibly demonstrates text entry. The final audit also verified blank replacement typing, server-legal disabled states, 360×844 and 320×844 reflow, and zero overflow; the temporary fixture route was removed. A lifecycle follow-up now reconciles stale amounts on bound/action-context changes without an effect loop, with focused pure logic coverage. A runtime hardening follow-up routes browser idempotency keys through secure UUID v4 native/fallback generation and leaves server-side Worker ID generation on its separate Web Crypto boundary. Local build, lint, TypeScript, focused UI invariants, and browser checks pass. No deployment or access change was made.
 
 - 2026-08-01: Diagnosed the public Sites version 11 Create Table report. Browser timing showed the home screen at `domcontentloaded` and 150 ms, then the saved host table MWHR at about 650 ms; clicking Create table during that window entered the Create screen and the delayed restore replaced it about 700 ms later. The tab had no console errors. Supervisor production evidence separately showed a valid create POST returning 201 with session/cookie/recovery data, while five reported 400 responses completed in 0–1 ms before D1; the exact user name `A Bachelor's Last Poker Night` exceeded the hidden 24-character table-name limit. No public access or deployment change was made.
 - 2026-08-01: Implemented and first published the correction as Sites version 12 from `96cc609f840654f207914775b857d79260d2e624`; version 13 from `093a3641045f1cb1d9de102e0c4af4087e5d9516` records the production verification evidence. Host restoration applies only while the user remains on Start; Create submissions show progress, disable duplicate taps/back navigation, focus mobile-visible errors, handle network/non-JSON responses, reuse the same idempotency key on retry, and replay the encrypted recovery capability. The Create component resets its activity guard on every effect setup for StrictMode-safe retries and rejects successful responses that omit the recovery capability. Table names now allow 48 characters end-to-end; host/player names remain capped at 24 with field-specific client/server errors. Full build, lint, TypeScript, 57-test suite, and M2/M4/M5/M6 fresh-D1 gates pass. The live API returned 201 for the exact reported payload, and a production browser smoke observed the busy state, reached the correctly named 3-seat host lobby, found no console errors, and confirmed a delayed saved-session response did not replace explicit Create navigation after 1.2 seconds.

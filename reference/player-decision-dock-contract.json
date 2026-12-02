@@ -1,0 +1,79 @@
+{
+  "authority": "concepts/exploration/12-player-decision-dock-revised.png",
+  "scope": "player decision dock only; gameplay branding is explicitly excluded",
+  "sourceCanvas": { "width": 852, "height": 1846 },
+  "measuredPixels": {
+    "dock": { "x": 21, "y": 1365, "width": 808, "height": 432 },
+    "actionRow": {
+      "topOffset": 31,
+      "height": 163,
+      "gap1": 20,
+      "gap2": 22,
+      "fold": { "x": 43, "width": 232 },
+      "check": { "x": 295, "width": 251 },
+      "call": { "x": 568, "width": 239 }
+    },
+    "wagerRow": {
+      "top": 1586,
+      "sectionGap": 27,
+      "leftColumnWidth": 388,
+      "columnGap": 22,
+      "raiseWidth": 354,
+      "stepperHeight": 107,
+      "raiseHeight": 151,
+      "allInHeight": 63
+    }
+  },
+  "cssContractAt390": {
+    "dockHorizontalInset": 10,
+    "dockTopPadding": 14,
+    "dockHorizontalPadding": 10,
+    "dockBottomPadding": 12,
+    "actionColumnWeights": [232, 251, 239],
+    "actionHeight": 74,
+    "controlGap": 9,
+    "sectionGap": 12,
+    "wagerColumnWeights": [388, 354],
+    "wagerColumnGap": 10,
+    "stepperHeight": 49,
+    "raiseHeight": 69,
+    "allInHeight": 44
+  },
+  "intentionalConstraints": {
+    "allInHeight": "The raster scales to approximately 29 CSS pixels at 390px width; implementation uses the project accessibility minimum of 44px.",
+    "legalActions": "Buttons remain spatially stable, but enabled/disabled appearance follows server-authoritative poker legality.",
+    "dynamicText": "Call, wager target, and remaining stack are live values rather than raster-fixed copy."
+  },
+  "tolerances": {
+    "browserGeometryPixels": 2,
+    "horizontalOverflowPixels": 0
+  },
+  "verificationEvidence": {
+    "date": "2026-08-04",
+    "fixture": {
+      "productionComponent": "app/join/[code]/JoinClient.tsx#PlayerDecisionDock",
+      "temporaryRouteRemoved": true
+    },
+    "viewport": { "width": 390, "height": 844 },
+    "actualDock": { "x": 10, "width": 370, "height": 213 },
+    "maximumNonExemptGeometryErrorPixels": 1.1,
+    "horizontalOverflowPixels": 0,
+    "directEntry": { "typed": 125, "submitLabel": "Raise to 125", "emptyReplacementKeepsInputEditable": true, "emptySubmitDisabled": true },
+    "increment": { "from": 125, "to": 145 },
+    "decrement": { "from": 145, "to": 125 },
+    "legalStateChecks": [
+      { "legalActions": ["check", "call"], "enabled": ["check", "call"], "disabled": ["fold", "bet_or_raise", "all_in"] },
+      { "legalActions": ["fold", "raise_to", "all_in"], "enabled": ["fold", "raise_to", "all_in"], "disabled": ["check", "call"] },
+      { "legalActions": ["fold", "bet_to"], "enabled": ["fold", "bet_to"], "disabled": ["check", "call", "all_in"] }
+    ],
+    "responsive": {
+      "360x844": { "dock": { "x": 10, "width": 340, "height": 275 }, "actionHeight": 68, "stepperHeight": 49, "raiseHeight": 58, "allInHeight": 44, "wagerLayout": "single-column", "horizontalOverflowPixels": 0 },
+      "320x844": { "dock": { "x": 10, "width": 300, "height": 275 }, "actionHeight": 68, "stepperHeight": 49, "raiseHeight": 58, "allInHeight": 44, "wagerLayout": "single-column", "horizontalOverflowPixels": 0 }
+    },
+    "lifecycle": {
+      "unchangedContext": "Preserve blank or invalid temporary typing.",
+      "changedContext": "Clamp to a valid target when minTarget, maxTarget, wager-action availability, or Bet-vs-Raise kind changes.",
+      "mechanism": "Guarded previous-context state reconciliation; no synchronization effect loop."
+    }
+  }
+}

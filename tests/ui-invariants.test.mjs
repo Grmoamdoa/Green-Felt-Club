@@ -67,7 +67,7 @@ test("create protects explicit navigation and mobile retry feedback", async () =
 });
 
 test("canonical gameplay shows every player the live table and committed live pot", async () => {
-  const [page, join, css] = await Promise.all([source("app/page.tsx"), source("app/join/[code]/JoinClient.tsx"), source("app/globals.css")]);
+  const [page, joinPage, join, css] = await Promise.all([source("app/page.tsx"), source("app/join/[code]/page.tsx"), source("app/join/[code]/JoinClient.tsx"), source("app/globals.css")]);
   assert.match(join, /function PlayerTableMap/);
   assert.match(join, /projectTableSeats/);
   assert.match(join, /gameplay-screen gameplay-screen--player/);
@@ -81,7 +81,15 @@ test("canonical gameplay shows every player the live table and committed live po
   assert.match(page, /hand\.players\.reduce\(\(total, player\) => total \+ player\.handCommitment, 0\)/);
   assert.match(css, /\.gameplay-screen--player \{ grid-template-rows:auto auto auto auto auto; height:auto; min-height:100dvh; overflow-y:auto;/);
   assert.match(css, /\.gameplay-screen--player \.table-map \{ width:min\(100%, 390px\); aspect-ratio:1; height:auto; min-height:0; justify-self:center; \}/);
-  assert.match(css, /\.gameplay-screen--player \.action-dock \{ grid-template-columns:repeat\(4, minmax\(0, 1fr\)\); \}/);
+  assert.doesNotMatch(joinPage, /app-shell start-screen/);
+  assert.match(join, /className="player-decision-dock"/);
+  assert.doesNotMatch(join, /className="wager-presets"/);
+  assert.match(join, /Call \{owed\}/);
+  assert.match(join, /inputMode="numeric" type="number"/);
+  assert.match(join, /All in\{handStack/);
+  assert.match(css, /\.gameplay-screen--player \.game-meta--player \{ margin:4px 8px 0;/);
+  assert.match(css, /\.player-action-row \{ display:grid; grid-template-columns:var\(--dock-action-left\) var\(--dock-action-check\) var\(--dock-action-call\);/);
+  assert.match(css, /\.amount-stepper \{ display:grid; grid-template-columns:44px minmax\(0, 1fr\) 44px;/);
   assert.match(css, /\.gameplay-screen--player \.seat-plaque \{ inline-size:clamp\(36px, 11\.5vw, 51px\); min-height:30px;/);
   assert.match(css, /inline-size:clamp\(68px, 23vw, 102px\)/);
 });

@@ -1,8 +1,17 @@
 # Green Felt Club Implementation Plan
 
-Last updated: 2026-08-01
+Last updated: 2026-08-04
 
 > The decision-complete execution contract for the compatibility gate and Milestones 2–4 is now maintained in `docs/MILESTONES_2_4_MASTER_PLAN.md`. It supersedes unresolved choices and illustrative contracts in older planning notes.
+
+## 2026-08-04 player gameplay framing and decision dock — local, unreleased
+
+- Removed the nested authenticated gameplay shell from the branded join-page shell. `JoinClient` now owns either the unauthenticated join shell or the authenticated gameplay shell, never both, so the outer and title-header corner systems cannot overlap and authenticated players no longer retain the join-page brand above the live table.
+- Replaced the four equal Fold/Check/Call/All In buttons and disconnected amount field with the preferred Concept 10 decision dock. Fold, Check, and amount-aware Call share the everyday-action row. The wager amount is a real numeric input that opens the mobile numeric keyboard and accepts direct entry, while bounded ± controls remain available for fine adjustment. Exact `Bet to`/`Raise to` copy and a visually separated All In control complete the dock.
+- Generated documentation-only explorations `concepts/exploration/10-player-decision-dock.png` and `concepts/exploration/11-player-raise-composer.png`, then revised the selected direction as `concepts/exploration/12-player-decision-dock-revised.png`. Concept 12 removes the redundant second `YOUR TURN`/`X TO CALL` strip and visibly demonstrates editable number entry. Updated the concept index, UX contract, visual-system action guidance, and source invariants.
+- Converted Concept 12 into the measured contract in `reference/player-decision-dock-contract.json` and documented the selection/evolution method in `docs/PLAYER_DECISION_DOCK_IMPLEMENTATION.md`. The exact production dock component was verified at 390×844 with a maximum 1.1px non-exempt geometry error, zero horizontal overflow, dominant surface colors matching the concept palette, and working direct/stepped amount entry. Branding remains excluded from gameplay.
+- Local evidence: production build, lint, TypeScript, and focused UI tests pass. The exported production dock was independently measured at 390×844 (10px/370px/213px dock, 1.1px maximum non-exempt error, zero overflow), at 360×844 and 320×844 (single-column wager reflow, 44px All In minimum, zero overflow), and through server-legal enabled/disabled states and blank-to-retyped numeric entry. A lifecycle follow-up covers preserving temporary input during stable bounds and clamping stale values when bounds or wager legality changes, without an effect loop. The temporary verification route was removed after testing. An authenticated real-hand visual pass still requires a configured D1/secret runtime or the physical-phone environment; no deployment or access change was made.
+- Added `app/browser-uuid.ts` for secure browser UUID v4 compatibility: callable native `globalThis.crypto.randomUUID` is preferred, and older runtimes use `crypto.getRandomValues` with explicit RFC 4122 version/variant bits. The create-flow injection seam remains intact; production browser idempotency callers use the helper, while `app/api/_lib/gfc.ts` remains on its separate Worker Web Crypto boundary. Focused tests cover missing-native fallback, UUID format/version/variant, native preference, and source-level caller routing.
 
 ## 2026-08-01 Create Table correction — deployed in Sites versions 12–13
 
@@ -61,6 +70,8 @@ Last updated: 2026-08-01
 - The exact remaining acceptance work is maintained in `docs/BETA_ACCEPTANCE.md`; physical phone/game-night testing and owner approval cannot be automated.
 
 ## Next work
+
+- 2026-08-04: Run the revised Concept 10 player dock through an authenticated physical-phone hand at 390×844-class dimensions. Exercise free Check, owed Call, direct numeric wager entry, ± fine adjustment, minimum/maximum target validation, All In, stale-command feedback, and bottom browser-chrome clearance. Incorporate owner visual feedback, then publish only with explicit approval.
 
 - 2026-08-01: The Create Table correction is deployed in the current Sites version 13 and verified in production for delayed saved-session restoration, the exact long table name, visible submitting state, successful 3-seat lobby creation, and error-free browser execution. A physical-phone cellular interruption/retry check remains; continue the pre-existing latency/convergence correction afterward.
 

@@ -2,6 +2,7 @@
 
 import { QRCodeSVG } from "qrcode.react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { createBrowserUuid } from "./browser-uuid";
 import { canApplyHostRestore, CreateSubmissionCoordinator, formatCreateError, submitCreateTable, validateCreateTable, type CreateTableInput, type Screen } from "./create-flow";
 import { pollDelay, shouldDeduplicateWake, shouldWakePoll } from "./polling";
 import { previewResultingStacks, previewSettlementAwards, settlementPotLabel } from "./settlement";
@@ -231,7 +232,7 @@ export default function Home() {
 
   const sendCanonicalCommand = async (type: string, args: Record<string, unknown> = {}) => {
     if (!canonicalHostSnapshot) throw new Error("Canonical table state is unavailable.");
-    const response = await fetch(`/api/tables/${canonicalHostSnapshot.tableId}/commands`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Origin: window.location.origin, "X-GFC-CSRF": canonicalHostSnapshot.viewer.csrfToken ?? "" }, body: JSON.stringify({ expectedVersion: canonicalHostSnapshot.version, idempotencyKey: crypto.randomUUID(), command: { type, ...args } }) });
+    const response = await fetch(`/api/tables/${canonicalHostSnapshot.tableId}/commands`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Origin: window.location.origin, "X-GFC-CSRF": canonicalHostSnapshot.viewer.csrfToken ?? "" }, body: JSON.stringify({ expectedVersion: canonicalHostSnapshot.version, idempotencyKey: createBrowserUuid(), command: { type, ...args } }) });
     const result = await response.json() as { snapshot?: CanonicalSnapshot; message?: string; recoveryCapability?: string };
     if (!response.ok) throw new Error(result.message ?? "That action is no longer current.");
     if (result.snapshot) setCanonicalHostSnapshot(result.snapshot);

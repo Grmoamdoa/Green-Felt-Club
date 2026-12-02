@@ -1,3 +1,5 @@
+import { createBrowserUuid } from "./browser-uuid.ts";
+
 export type Screen = "start" | "create" | "hostLobby" | "gameplay";
 
 export type CreateTableInput = {
@@ -28,7 +30,7 @@ export class CreateSubmissionCoordinator {
     return this.busy;
   }
 
-  begin(input: CreateTableInput, makeKey: () => string = () => crypto.randomUUID()) {
+  begin(input: CreateTableInput, makeKey: () => string = createBrowserUuid) {
     if (this.busy) return null;
     const fingerprint = createRequestFingerprint(input);
     if (!this.attempt || this.attempt.fingerprint !== fingerprint) this.attempt = { fingerprint, key: makeKey() };
