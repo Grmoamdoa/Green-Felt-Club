@@ -42,3 +42,10 @@ next-env.d.ts
 /.wrangler/
 /outputs/
 /work/
+
+# Build & local cache hygiene
+node_modules/
+.vinext/
+.wrangler/
+dist/
+build/

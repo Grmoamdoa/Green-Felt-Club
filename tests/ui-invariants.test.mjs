@@ -74,3 +74,26 @@ test("the two-to-eight seat picker keeps four safe-width targets per narrow row"
   assert.match(css, /\.seat-picker--range button \{ min-width:44px;/);
   assert.doesNotMatch(css, /\.seat-picker--range \{ grid-template-columns:repeat\(7,/);
 });
+
+test("showdown uses the concept-aligned pot-by-pot settlement sheet", async () => {
+  const [page, css] = await Promise.all([source("app/page.tsx"), source("app/globals.css")]);
+  assert.match(page, /function SettlementSheet/);
+  assert.match(page, /role="tablist" aria-label="Main and side pots"/);
+  assert.match(page, /className="settlement-tab settlement-tab--empty"/);
+  assert.match(page, /<small>Current stack<\/small>/);
+  assert.match(page, /<span>After settlement<\/span>/);
+  assert.match(page, /<small>Resulting stack<\/small>/);
+  assert.match(page, /Confirm \{activePotLabel\}/);
+  assert.match(page, />Settle hand</);
+  assert.match(page, /run\("select_pot_winners", \{ potId, winnerIds \}\)/);
+  assert.match(page, /run\("confirm_settlement"\)/);
+  assert.doesNotMatch(page, /type="checkbox"/);
+  assert.match(css, /\.gameplay-screen--showdown/);
+  assert.match(css, /\.settlement-tab:only-child/);
+  assert.match(css, /\.winner-row/);
+  assert.match(css, /Faithful concept-09 control treatment/);
+  assert.match(css, /Measured concept layout contract/);
+  assert.match(css, /--concept-ledger-width:74%/);
+  assert.match(css, /--concept-control-width:100%/);
+  assert.match(css, /@media \(max-width:360px\)/);
+});
